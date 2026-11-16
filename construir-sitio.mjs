@@ -1013,6 +1013,14 @@ writeFileSync(new URL("app.webmanifest", SITIO), JSON.stringify({
       .replace(/\{\{APPLE_STORE\}\}/g, (CFG.apple || {}).tienda || ""));
     for (const n of ["mano-a-mano-192.png", "mano-a-mano-og.png"]) if (existsSync(aca("./" + n))) copyFileSync(aca("./" + n), new URL(n, SITIO));
   }
+  /* 15/11/2026: los elegidos del modelo (elegidos.html). Lo que el modelo eligió cada día, cómo salió y los últimos
+     desafíos: todo se lee de Supabase sin sesión (tabla `elegido`, rpc `modelo_desafios`). Es la página de los anuncios. */
+  const tplE = aca("./elegidos.tpl.html");
+  if (existsSync(tplE)) {
+    const SB = CFG.supabase || {};
+    writeFileSync(new URL("elegidos.html", SITIO), readFileSync(tplE, "utf8")
+      .replace(/\{\{RAIZ\}\}/g, RAIZ).replace(/\{\{SUPABASE_URL\}\}/g, SB.url || "").replace(/\{\{SUPABASE_ANON\}\}/g, SB.anon || ""));
+  }
   const AASA = new URL(".well-known/apple-app-site-association", SITIO);
   if ((CFG.apple || {}).team) {
     mkdirSync(new URL(".well-known/", SITIO), { recursive: true });
