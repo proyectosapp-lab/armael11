@@ -55,6 +55,10 @@ workflows:
         - manoamano
       vars:
         BUNDLE_ID: "com.armael11.app"
+        # 14/11/2026: la subida falló con "Cannot determine the Apple ID from Bundle ID 'com.armael11.app'" (altool de
+        # Xcode 26.6 no encontró la app por su identificador). Se le pasa el número de la app en App Store Connect
+        # (el de apps.apple.com/app/id6813729689): con eso altool no tiene que buscarla.
+        APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--apple-id 6813729689"
       # FIRMA AUTOMÁTICA (9/10): Codemagic pide a Apple el certificado y el perfil
       # con la integración `armael11` y los regenera si el App ID cambió (por
       # ejemplo, al tildar Associated Domains). Antes se usaban los subidos a
