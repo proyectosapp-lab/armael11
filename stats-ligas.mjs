@@ -70,8 +70,10 @@ export function statsDeLiga(datos, info) {
   out.slug = info.slug;
   out.temporada = temporada;
   out.temporadaEtiqueta = etiquetaTemporada(info, temporada);
+  /* La principal es la que eligió `calcular` (la primera que es una tabla de verdad), no siempre la primera. */
+  const cual = Math.max(0, out.tablas.findIndex(t => t.filas === out.tabla));
   out.tablas = out.tablas.map(t => ({ ...t, filas: limpiarFilas(t.filas) }));
-  out.tabla = out.tablas[0].filas;
+  out.tabla = out.tablas[cual].filas;
   for (const k of Object.keys(out.rachas)) out.rachas[k] = limpiarLista(out.rachas[k]);
   for (const k of Object.keys(out.records)) out.records[k] = limpiarLista(out.records[k]);
   for (const k of Object.keys(out.avanzadas)) out.avanzadas[k] = limpiarLista(out.avanzadas[k]);

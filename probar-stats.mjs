@@ -7,7 +7,7 @@
    24 y 25 partidos jugados donde la oficial dice 21 y 22. La cuenta estaba
    bien; lo que estaba mal era qué partidos entraban.
    ══════════════════════════════════════════════════════════════════════════ */
-import { calcular, esFaseRegular, rachasDe } from "./stats-calc.mjs";
+import { calcular, esFaseRegular, rachasDe, tablaPrincipal, MINIMO_TABLA } from "./stats-calc.mjs";
 import { statsDeLiga, filaDeCalculo, etiquetaTemporada, escribirStatsLigas } from "./stats-ligas.mjs";
 import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +29,23 @@ const caso = (n, ok, extra = "") => casos.push([n, ok, extra]);
   caso("las de eliminación quedan afuera", playoff.every(r => !esFaseRegular(r)),
        playoff.filter(esFaseRegular).join(" · "));
   caso("una ronda vacía se toma como fase regular", esFaseRegular("") && esFaseRegular(null));
+  /* 27/11/2026: los octavos llegaron como "Round of 16" y entraron como fase regular */
+  const sueltas = ["Round of 16", "2nd Phase - Round of 16", "Relegation Round", "Promotion Play-offs", "Trofeo de Campeones", "Knockout Round", "1/16 Finals"];
+  caso("tampoco pasan las rondas sueltas en inglés ni los partidos fuera de torneo", sueltas.every(r => !esFaseRegular(r)), sueltas.filter(esFaseRegular).join(" · "));
+}
+/* ── 1 bis. una ronda suelta no puede quedar como la tabla principal ──────
+   El 21/11/2026 se jugó el primer partido de una ronda con nombre nuevo. Quedó como un "torneo" de dos equipos,
+   primero en la lista: `tabla` pasó a tener dos filas y la publicación se frenó seis días. */
+{
+  const eq = Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, n: "Equipo " + String.fromCharCode(65 + i) }));
+  const P = []; let id = 1;
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 6; i++) { const h = eq[(i + f) % 12], a = eq[(11 - i + f) % 12]; if (h.id === a.id) continue;
+    P.push({ id: id++, fecha: "2026-08-" + String(10 + f).padStart(2, "0") + "T20:00:00Z", h: h.id, hn: h.n, a: a.id, an: a.n, gh: (i + f) % 3, ga: i % 2, ronda: "Clausura - " + (f + 1) }); }
+  P.push({ id: id++, fecha: "2026-11-21T20:00:00Z", h: eq[0].id, hn: eq[0].n, a: eq[1].id, an: eq[1].n, gh: 1, ga: 0, ronda: "Copa Rara - 1" });
+  const out = calcular(P, {});
+  caso("la ronda suelta de dos equipos no queda como tabla", !out.tablas.some(t => t.filas.length < MINIMO_TABLA), out.tablas.map(t => t.nombre + " " + t.filas.length).join(" · "));
+  caso("la tabla principal tiene a todos", out.tabla.length === 12, String(out.tabla.length));
+  caso("si todas son chicas, la principal es la más grande", tablaPrincipal([{ filas: [1, 2] }, { filas: [1, 2, 3, 4] }, { filas: [1] }]).filas.length === 4);
 }
 
 /* ── 2. la mezcla de fases deforma la tabla ──────────────────────────────

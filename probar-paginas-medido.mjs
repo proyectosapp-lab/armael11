@@ -87,7 +87,15 @@ for (const p of P) {
 {
   /* Los nombres salen de la tabla, que está siempre en el repo. Con una
      lista vacía esta prueba pasaría sola, así que se exige que haya. */
-  const equipos = (STATS.tabla || []).map(f => f.nom).filter(n => n && n.length >= 4);
+  /* 27/11/2026: la publicación estuvo seis días frenada por esta línea. `STATS.tabla` es la primera tabla del
+     archivo que bajó la corrida anterior, y cuando arrancaron los octavos la primera pasó a ser una de DOS equipos
+     (un solo partido jugado de una ronda nueva): menos de 20 nombres, prueba obligatoria en rojo, y como las
+     pruebas corren antes de volver a bajar los datos, no se destrababa sola. Los nombres ahora salen de TODAS las
+     tablas del archivo y de clubes.json, que sí está siempre en el repo. */
+  const deTablas = [STATS.tabla || [], ...((STATS.tablas || []).map(t => t.filas || []))].flat().map(f => f && f.nom);
+  let deClubes = [];
+  try { deClubes = leer("./clubes.json").flatMap(c => [c.nom, c.nombreCompleto]); } catch (e) {}
+  const equipos = [...new Set([...deTablas, ...deClubes])].filter(n => n && n.length >= 4);
   caso("hay equipos contra los cuales mirar", equipos.length >= 20, String(equipos.length));
   const todo = P.map(p => texto(p.html)).join(" ");
   const con = equipos.filter(e => new RegExp(e.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ".{0,40}\\d+ ?%").test(todo));

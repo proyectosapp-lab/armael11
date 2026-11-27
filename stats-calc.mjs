@@ -77,6 +77,11 @@ const top = (arr, f, n = 5, desc = true) =>
    tabla. Sin esto, todo se suma en una sola bolsa.                       */
 export const torneoDe = ronda => (ronda || "").split(/\s+-\s+/)[0].trim() || "Torneo";
 
+/* La tabla principal: la primera con equipos suficientes para ser una tabla; si ninguna llega, la más grande. */
+export const MINIMO_TABLA = 8;
+export const tablaPrincipal = (tablas, piso = MINIMO_TABLA) => tablas.find(t => (t.filas || []).length >= piso)
+  || [...tablas].sort((a, b) => (b.filas || []).length - (a.filas || []).length)[0];
+
 export function calcular(P, { tablas = null, jugadores = null, notaXG = "", nota = "", generado = null } = {}) {
   if (!P.length) throw new Error("no hay partidos para calcular");
   const eq = equipos(P);
@@ -123,6 +128,8 @@ export function calcular(P, { tablas = null, jugadores = null, notaXG = "", nota
      /standings devolvió las zonas del Apertura —que ya terminó— y del
      Clausura, que es el que se está jugando, no devolvió nada. Los partidos
      sí los tenemos: la tabla del torneo en curso sale de ahí.          */
+  /* cuántos equipos hacen falta para que algo cuente como tabla: ocho, o la mitad de la liga si la liga es chica */
+  const piso = Math.min(MINIMO_TABLA, Math.ceil(base.length / 2));
   const torneos = [...new Set(P.map(m => torneoDe(m.ronda)))];
   const ultimaFecha = t => Math.max(...P.filter(m => torneoDe(m.ronda) === t)
                                       .map(m => +new Date(m.fecha)));
@@ -136,7 +143,10 @@ export function calcular(P, { tablas = null, jugadores = null, notaXG = "", nota
         .sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf)
         .map((x, i) => ({ ...x, pos: i + 1 }));
       return { nombre: t, oficial: false, filas };
-    });
+    })
+    /* Un "torneo" de dos o cuatro equipos no es un torneo: es una ronda suelta que se coló con otro nombre. Si
+       queda primero, la app abre ahí y todo lo que lee `tabla` ve dos equipos. Pasó el 21/11/2026. */
+    .filter(t => t.filas.length >= piso);
 
   /* El orden importa: la app abre en la primera que tenga a tu equipo, así
      que adelante va el torneo que se está jugando y no el que terminó. */
@@ -163,7 +173,7 @@ export function calcular(P, { tablas = null, jugadores = null, notaXG = "", nota
       ceroACero: P.filter(m => m.gh + m.ga === 0).length,
     },
     tablas: salida,
-    tabla: salida[0].filas,          // la de siempre, para lo que ya la leía
+    tabla: tablaPrincipal(salida, piso).filas,   // la de siempre, para lo que ya la leía: la primera que sea una tabla de verdad
     /* Las rachas, los récords y el xG salen de la BASE, no de una tabla:
        son de toda la temporada y no cambian según qué zona estés mirando. */
     rachas: {
@@ -199,5 +209,7 @@ export function calcular(P, { tablas = null, jugadores = null, notaXG = "", nota
    deforma todo: al que llegó a la final le cuenta 25 partidos y al que quedó
    afuera en la primera ronda, 21. La tabla anual oficial cuenta solo la fase
    regular, y por eso nuestra tabla no coincidía con ninguna.              */
-const ELIMINACION = /final|semi|cuartos|octavos|play|reclasific|desempate|tercer puesto|1\/8|1\/4/i;
+/* 27/11/2026: se suman las rondas que la API nombra en inglés sin la palabra "final" ("Round of 16"), y los
+   partidos sueltos que no son de ningún torneo (promoción, descenso, trofeos). */
+const ELIMINACION = /final|semi|cuartos|octavos|play|reclasific|desempate|tercer puesto|1\/8|1\/4|1\/16|round of|knock|elimin|relegat|promot|promoci|descenso|ascenso|trofeo|supercopa/i;
 export const esFaseRegular = ronda => !ELIMINACION.test(ronda || "");
