@@ -1019,7 +1019,9 @@ writeFileSync(new URL("app.webmanifest", SITIO), JSON.stringify({
   if (existsSync(tplE)) {
     const SB = CFG.supabase || {};
     writeFileSync(new URL("elegidos.html", SITIO), readFileSync(tplE, "utf8")
-      .replace(/\{\{RAIZ\}\}/g, RAIZ).replace(/\{\{SUPABASE_URL\}\}/g, SB.url || "").replace(/\{\{SUPABASE_ANON\}\}/g, SB.anon || ""));
+      .replace(/\{\{RAIZ\}\}/g, RAIZ).replace(/\{\{SUPABASE_URL\}\}/g, SB.url || "").replace(/\{\{SUPABASE_ANON\}\}/g, SB.anon || "")
+      /* 25/11: la clave PÚBLICA de los avisos (la misma del sitio): con ella el teléfono se suscribe a los elegidos */
+      .replace(/\{\{VAPID_PUBLICA\}\}/g, (CFG.avisos || {}).vapidPublica || ""));
   }
   const AASA = new URL(".well-known/apple-app-site-association", SITIO);
   if ((CFG.apple || {}).team) {

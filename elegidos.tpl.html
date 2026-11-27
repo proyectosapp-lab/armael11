@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-tema="auto">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,146 +11,193 @@
 <meta property="og:image" content="{{RAIZ}}/mano-a-mano-og.png">
 <link rel="icon" href="/mano-a-mano-192.png">
 <link rel="canonical" href="{{RAIZ}}/elegidos.html">
+<script>/* la piel, antes del CSS para que no parpadee: la que eligió acá, si no la de la app, si no la del teléfono */(function(){var t=null;try{t=JSON.parse(localStorage.getItem("elegidos.tema"))||JSON.parse(localStorage.getItem("mam.tema"))}catch(e){}if(t!=="dia"&&t!=="noche")t="auto";document.documentElement.setAttribute("data-tema",t);})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Poppins:wght@700&display=swap" rel="stylesheet">
-<!-- LOS ELEGIDOS, versión 2 (20/11/2026). La página pública de lo que elige el modelo cada día (tabla `elegido`, que
-     llena la función canal-diario a las 17 h) y cómo salió. Cambia dos cosas respecto de la del 15/11:
-     (1) EMPUJA A LA APP. La primera semana con anuncio llegaron 898 y pasaron 8: la página daba todo y no pedía nada.
-         Ahora, debajo de los elegidos, están los otros partidos de la noche con el número tapado (se ve en la app),
-         el desafío de la semana si está abierto, y una barra fija con el botón. Cada botón cuenta su toque aparte.
-     (2) OTRA PIEL: una sola tipografía de datos, números tabulares, paneles con filas en vez de una tarjeta por cosa.
-     Todo se lee sin sesión. Sin publicidad ni rastreadores: los pedidos a terceros son la fuente y, para la lista de
-     partidos, el archivo público de la NBA del día. Con ?c=CODIGO (un anuncio) se cuenta en campana_hito y el código
+<!-- LOS ELEGIDOS, versión 3 (25/11/2026). La página pública de lo que elige el modelo cada día (tabla `elegido`, que
+     llena la función canal-diario a las 17 h) y cómo salió. Sobre la del 20/11:
+     (1) PARA VOLVER: "Activar avisos". El teléfono se suscribe (aviso web, el mismo service worker del sitio) y recibe
+         los elegidos a las 17 h y el resultado a la mañana. La suscripción va a `aviso_tema` (tema 'elegidos'); los
+         manda avisos-elegidos.mjs en cada ronda de publicar.mjs.
+     (2) LA FICHA: cada elegido de hoy se abre y muestra lo que rodea al partido —descanso, bajas, qué dice la tabla—.
+         Sale del archivo público de la NBA del día. Es contexto: no cómo calcula el modelo.
+     (3) SE LEE MEJOR: texto con contraste de 5,5 o más, letra en rem (sigue el tamaño del teléfono), ✓ y ✕ además de
+         verde y rojo, cada fila con su frase para el lector de pantalla, foco visible, y piel de día (la de la app,
+         la del teléfono o la que se elija con el botón de arriba).
+     Todo se lee sin sesión. Sin publicidad ni rastreadores. Con ?c=CODIGO se cuenta en campana_hito y el código
      viaja en los links a la app. -->
 <style>
-:root{--fondo:#14110F;--sup:#1B1815;--sup2:#231F1B;--linea:#2D2824;--tinta:#F4F0EA;--gris:#A8A097;--tenue:#7A7168;--lima:#DFF140;--ok:#3CCB78;--mal:#F26B5B;--nba:#F08A33;--r:12px}
+:root{--fondo:#14110F;--sup:#1B1815;--sup2:#231F1B;--linea:#2D2824;--borde:#6B6259;--tinta:#F4F0EA;--gris:#A8A097;--tenue:#978E84;--acento:#DFF140;--sobre:#14110F;--enlace:#DFF140;--ok:#3CCB78;--mal:#F26B5B;--nba:#F08A33;--c1:#8E9A2F;--c2:#B9C838;--c3:#DFF140;--cancha:rgba(255,255,255,.055);--vidrio:rgba(20,17,15,.88);--vidrio2:rgba(27,24,21,.94);--r:12px;color-scheme:dark}
+:root[data-tema="dia"]{--fondo:#F6F1EA;--sup:#FFFFFF;--sup2:#F1EBE2;--linea:#E4DBCF;--borde:#8C8378;--tinta:#14110F;--gris:#5C554F;--tenue:#6E665E;--acento:#14110F;--sobre:#FFFFFF;--enlace:#14110F;--ok:#177A40;--mal:#B8472A;--nba:#B4530F;--c1:#8A8178;--c2:#4A433D;--c3:#14110F;--cancha:rgba(20,17,15,.06);--vidrio:rgba(246,241,234,.9);--vidrio2:rgba(255,255,255,.95);color-scheme:light}
+@media (prefers-color-scheme:light){:root[data-tema="auto"]{--fondo:#F6F1EA;--sup:#FFFFFF;--sup2:#F1EBE2;--linea:#E4DBCF;--borde:#8C8378;--tinta:#14110F;--gris:#5C554F;--tenue:#6E665E;--acento:#14110F;--sobre:#FFFFFF;--enlace:#14110F;--ok:#177A40;--mal:#B8472A;--nba:#B4530F;--c1:#8A8178;--c2:#4A433D;--c3:#14110F;--cancha:rgba(20,17,15,.06);--vidrio:rgba(246,241,234,.9);--vidrio2:rgba(255,255,255,.95);color-scheme:light}}
 [hidden]{display:none!important}*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-html,body{margin:0;background:var(--fondo);color:var(--tinta);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
-a{color:inherit}
+html{-webkit-text-size-adjust:100%;font-size:100%}
+html,body{margin:0;background:var(--fondo);color:var(--tinta)}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:.9375rem;line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:inherit}button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--enlace);outline-offset:2px;border-radius:4px}
 .n{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 svg{display:block}
 
-/* la cabecera: la marca y la puerta a la app, siempre a mano */
-.tope{position:sticky;top:0;z-index:5;background:rgba(20,17,15,.88);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--linea)}
-.tope div{max-width:560px;margin:0 auto;height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between}
-.marca{display:flex;align-items:center;gap:9px;font:700 15px/1 Poppins,Inter,sans-serif;letter-spacing:-.2px;text-decoration:none}
+/* la cabecera: la marca, la piel y la puerta a la app */
+.tope{position:sticky;top:0;z-index:5;background:var(--vidrio);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--linea)}
+.tope div{max-width:560px;margin:0 auto;height:52px;padding:0 6px 0 16px;display:flex;align-items:center;gap:2px}
+.marca{display:flex;align-items:center;gap:9px;font:700 .9375rem/1 Poppins,Inter,sans-serif;letter-spacing:-.2px;text-decoration:none;margin-right:auto}
 .marca img{width:26px;height:26px;border-radius:7px}
-.tope .ir{font-size:13.5px;font-weight:600;text-decoration:none;color:var(--lima);display:flex;align-items:center;gap:4px;height:44px;padding-left:12px}
+.tope .ir{font-size:.84375rem;font-weight:600;text-decoration:none;color:var(--enlace);display:flex;align-items:center;gap:4px;height:44px;padding:0 10px}
+:root[data-tema="dia"] .tope .ir{text-decoration:underline;text-underline-offset:3px}
+@media (prefers-color-scheme:light){:root[data-tema="auto"] .tope .ir{text-decoration:underline;text-underline-offset:3px}}
+.piel{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center;border-radius:10px}
+.piel svg{width:20px;height:20px;stroke:var(--gris);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
-main{max-width:560px;margin:0 auto;padding:22px 16px 110px}
-.sobre{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500;color:var(--gris)}
+main{max-width:560px;margin:0 auto;padding:22px 16px 110px;position:relative}
+.cancha{position:absolute;top:0;right:0;width:230px;height:170px;pointer-events:none}
+.cancha *{fill:none;stroke:var(--cancha);stroke-width:1.5}
+.sobre{display:flex;align-items:center;gap:8px;font-size:.8125rem;font-weight:500;color:var(--gris)}
 .sobre i{width:7px;height:7px;border-radius:50%;background:var(--nba)}
-h1{font-size:30px;line-height:1.12;letter-spacing:-.025em;font-weight:700;margin:8px 0 8px}
-.bajada{margin:0;color:var(--gris);font-size:14.5px;max-width:34em}
+h1{font-size:1.875rem;line-height:1.12;letter-spacing:-.025em;font-weight:700;margin:8px 0 8px}
+.bajada{margin:0;color:var(--gris);font-size:.90625rem;max-width:34em}
 
-/* las tres cifras: lo que hay que saber antes de creerle */
-.cifras{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 22px;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
+/* las tres cifras */
+.cifras{display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 14px;border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
 .cifras div{padding:13px 0 12px 14px;border-left:1px solid var(--linea)}
 .cifras div:first-child{padding-left:0;border-left:0}
-.cifras b{display:block;font-size:22px;line-height:1.1;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
-.cifras b small{font-size:13px;font-weight:500;color:var(--gris);letter-spacing:0;margin-left:5px}
-.cifras span{display:block;margin-top:4px;font-size:11.5px;line-height:1.3;color:var(--gris)}
+.cifras b{display:block;font-size:1.375rem;line-height:1.1;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.cifras span{display:block;margin-top:4px;font-size:.75rem;line-height:1.3;color:var(--gris)}
 
-/* un panel: encabezado y filas, separadas por una línea */
+/* los avisos */
+.aviso{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;border:1px solid var(--linea);border-radius:var(--r);background:var(--sup);margin:0 0 14px}
+.aviso>svg{width:20px;height:20px;stroke:var(--tinta);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.aviso p{margin:0;flex:1;font-size:.8125rem;line-height:1.3;color:var(--gris)}
+.aviso p b{display:block;color:var(--tinta);font-size:.875rem;font-weight:600}
+.chico{height:44px;padding:0 14px;border-radius:9px;border:1.5px solid var(--borde);background:none;font-size:.84375rem;font-weight:600;white-space:nowrap}
+.chico[disabled]{opacity:.6}
+.llave{width:52px;height:44px;border:0;background:none;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+.llave i{width:44px;height:26px;border-radius:13px;background:var(--ok);position:relative;display:block}
+.llave i::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+
+/* un panel: encabezado y filas */
 .panel{background:var(--sup);border:1px solid var(--linea);border-radius:var(--r);margin:0 0 14px;overflow:hidden}
 .panel>header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 14px 11px;border-bottom:1px solid var(--linea)}
-.panel>header h2{margin:0;font-size:13.5px;font-weight:600;letter-spacing:-.005em}
-.panel>header small{font-size:12px;color:var(--gris);text-align:right}
+.panel>header h2{margin:0;font-size:.875rem;font-weight:600;letter-spacing:-.005em}
+.panel>header small{font-size:.78125rem;color:var(--gris);text-align:right;white-space:nowrap;flex:none}
 .filas{list-style:none;margin:0;padding:0}
-.fila{display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:12px 14px;border-top:1px solid var(--linea)}
+.fila{border-top:1px solid var(--linea)}
 .fila:first-child{border-top:0}
-.fila .hora{font-size:13px;font-weight:500;color:var(--gris)}
-.fila .quien b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fila .quien small{display:block;font-size:12.5px;color:var(--gris);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fila .conf{text-align:right;font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1}
-.fila .conf small{font-size:12px;font-weight:500;color:var(--gris);margin-left:2px;letter-spacing:0}
-.fila .medida{grid-column:2/4;height:3px;border-radius:2px;background:var(--linea);margin-top:9px;overflow:hidden}
-.fila .medida i{display:block;height:100%;border-radius:2px;background:var(--lima)}
+.cab{display:grid;grid-template-columns:44px minmax(0,1fr) auto 18px;column-gap:10px;align-items:center;width:100%;padding:12px 12px 12px 14px;border:0;background:none;text-align:left}
+div.cab{grid-template-columns:44px minmax(0,1fr) auto}
+.hora{font-size:.8125rem;font-weight:500;color:var(--gris)}
+.quien b{display:block;font-size:1rem;font-weight:600;letter-spacing:-.01em;line-height:1.25}
+.quien small{display:block;font-size:.8125rem;color:var(--gris)}
+.conf{text-align:right;font-size:1.3125rem;font-weight:700;letter-spacing:-.02em;line-height:1}
+.conf small{font-size:.75rem;font-weight:500;color:var(--gris);margin-left:2px;letter-spacing:0}
+.abre{width:18px;height:18px;stroke:var(--tenue);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s}
+.cab[aria-expanded="true"] .abre{transform:rotate(180deg)}
+.medida{grid-column:2/-1;height:4px;border-radius:2px;background:var(--linea);margin-top:9px;overflow:hidden}
+.medida i{display:block;height:100%;border-radius:2px;background:var(--c3)}
+.t2 .medida i{background:var(--c2)}.t1 .medida i,.ts .medida i{background:var(--c1)}
+.tramo{display:inline-block;margin-left:3px;padding:1px 6px;border-radius:5px;font-size:.75rem;font-weight:600;vertical-align:2px;border:1px solid var(--borde);color:var(--gris);letter-spacing:0}
+.ts .tramo{border-color:var(--nba);color:var(--nba)}
 .sello{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center}
-.sello svg{width:12px;height:12px;stroke:#14110F;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.fila.ok .sello{background:var(--ok)}.fila.mal .sello{background:var(--mal)}
-.fila.ok .medida i{background:var(--ok)}.fila.mal .medida i{background:var(--mal);opacity:.55}
-.fila.mal .conf{color:var(--gris)}
-.vivo{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--nba)}
+.sello svg{width:12px;height:12px;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ok .sello{background:var(--ok)}.ok .sello svg{stroke:var(--sobre)}
+.mal .sello{box-shadow:inset 0 0 0 2px var(--mal)}.mal .sello svg{stroke:var(--mal)}
+.ok .medida i{background:var(--ok)}.mal .medida i{background:var(--mal)}
+.mal .conf{color:var(--gris)}
+.vivo{display:inline-flex;align-items:center;gap:5px;font-size:.75rem;font-weight:600;color:var(--nba)}
 .vivo::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--nba);animation:late 1.4s ease-in-out infinite}
 @keyframes late{50%{opacity:.25}}
-.marca-s{display:inline-block;vertical-align:2px;margin-left:7px;padding:1px 6px;border:1px solid var(--nba);border-radius:5px;font-size:10.5px;font-weight:600;color:var(--nba);letter-spacing:.02em}
-.fila .porque{grid-column:2/4;margin:7px 0 0;font-size:12.5px;line-height:1.45;color:var(--gris)}
-.pie-panel{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 14px;border-top:1px solid var(--linea);background:var(--sup2);font-size:13px;color:var(--gris)}
-.pie-panel b{font-size:15px;font-weight:700;color:var(--tinta)}
-.vacio{padding:22px 16px;text-align:center;color:var(--gris);font-size:13.5px}
-.vacio b{display:block;color:var(--tinta);font-size:15px;font-weight:600;margin-bottom:3px}
+.porque{margin:-4px 14px 12px 68px;font-size:.8125rem;line-height:1.45;color:var(--gris)}
 
-/* lo que la página no da: los otros partidos de la noche, con el número en la app */
-.fila.cerrada .quien b{font-size:14.5px;font-weight:500}
-.fila.cerrada{padding-top:10px;padding-bottom:10px}
-.tapado{position:relative;display:inline-flex;align-items:center;gap:6px;color:var(--tenue)}
-.tapado i{font-style:normal;font-size:17px;font-weight:700;letter-spacing:-.02em;color:var(--gris);filter:blur(5px);user-select:none}
+/* la ficha de un elegido */
+.ficha{margin:0 14px 14px;border-top:1px dashed var(--linea);padding-top:11px}
+.ficha dl{margin:0;display:grid;grid-template-columns:92px 1fr;row-gap:8px;column-gap:8px;font-size:.8125rem}
+.ficha dt{color:var(--gris)}.ficha dd{margin:0}
+.ficha a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin-top:12px;border-radius:9px;border:1.5px solid var(--borde);font-size:.875rem;font-weight:600;text-decoration:none}
+
+.pie-panel{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 14px;border-top:1px solid var(--linea);background:var(--sup2);font-size:.8125rem;color:var(--gris)}
+.pie-panel b{font-size:.9375rem;font-weight:700;color:var(--tinta)}
+.vacio{padding:22px 16px;text-align:center;color:var(--gris);font-size:.84375rem}
+.vacio b{display:block;color:var(--tinta);font-size:.9375rem;font-weight:600;margin-bottom:3px}
+/* mientras carga: la forma de lo que viene, no un "Cargando…" */
+.hueso{padding:14px}.hueso i{display:block;height:12px;border-radius:6px;background:var(--linea);margin-bottom:12px;animation:pulso 1.2s ease-in-out infinite}
+.hueso i:nth-child(odd){width:46%}.hueso i:nth-child(even){width:78%;margin-bottom:20px}.hueso i:last-child{margin-bottom:2px}
+@keyframes pulso{50%{opacity:.45}}
+
+/* el resto de la noche, con el número en la app */
+.fila.cerrada .cab{padding-top:10px;padding-bottom:10px}
+.fila.cerrada .quien b{font-size:.90625rem;font-weight:500}
+.tapado{display:inline-flex;align-items:center;gap:6px}
+.tapado i{font-style:normal;font-size:1.0625rem;font-weight:700;letter-spacing:-.02em;color:var(--gris);filter:blur(5px);user-select:none}
 .tapado svg{width:13px;height:13px;stroke:var(--gris);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .accion{padding:14px;border-top:1px solid var(--linea)}
-.accion p{margin:0 0 12px;font-size:13.5px;color:var(--gris)}
+.accion p{margin:0 0 12px;font-size:.84375rem;color:var(--gris)}
 .accion p b{color:var(--tinta);font-weight:600}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 18px;border-radius:10px;background:var(--lima);color:#14110F;font-size:15px;font-weight:600;letter-spacing:-.005em;text-decoration:none;border:0}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:10px;background:var(--acento);color:var(--sobre);font-size:.9375rem;font-weight:600;letter-spacing:-.005em;text-decoration:none;border:0}
 .btn svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.btn.sec{background:transparent;color:var(--tinta);border:1px solid #3A342F}
+.btn.sec{background:transparent;color:var(--tinta);border:1.5px solid var(--borde)}
 .btn:active{transform:translateY(1px)}
-.accion .chico{margin:10px 0 0;font-size:12px;color:var(--tenue);text-align:center}
+.accion .chiquito{margin:10px 0 0;font-size:.75rem;color:var(--tenue);text-align:center}
 
 /* el desafío de la semana, si está abierto */
-.desafio{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px;border:1px solid var(--linea);border-left:3px solid var(--lima);border-radius:var(--r);background:var(--sup);margin:0 0 14px;text-decoration:none}
-.desafio b{font-size:15px;font-weight:600;letter-spacing:-.01em}
-.desafio span{grid-column:1;font-size:12.5px;color:var(--gris)}
-.desafio em{grid-row:1/3;grid-column:2;font-style:normal;font-size:13.5px;font-weight:600;color:var(--lima);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.desafio{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px;border:1px solid var(--linea);border-left:3px solid var(--acento);border-radius:var(--r);background:var(--sup);margin:0 0 14px;text-decoration:none}
+.desafio b{font-size:.9375rem;font-weight:600;letter-spacing:-.01em}
+.desafio span{grid-column:1;font-size:.8125rem;color:var(--gris)}
+.desafio em{grid-row:1/3;grid-column:2;font-style:normal;font-size:.84375rem;font-weight:600;color:var(--enlace);display:flex;align-items:center;gap:4px;white-space:nowrap}
 .flecha{width:14px;height:14px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
-h3{font-size:12.5px;font-weight:600;color:var(--gris);margin:26px 2px 10px}
+h3{font-size:.8125rem;font-weight:600;color:var(--gris);margin:26px 2px 10px}
 
-/* el historial: la cifra y la racha día por día */
+/* el historial: la cifra y la racha día por día, con forma además de color */
 .cuerpo{padding:14px}
 .total{display:flex;align-items:baseline;gap:10px}
-.total b{font-size:32px;font-weight:700;letter-spacing:-.03em;line-height:1}
-.total span{font-size:13px;color:var(--gris)}
-.forma{display:flex;gap:5px;margin:16px 0 4px;align-items:flex-end}
+.total b{font-size:2rem;font-weight:700;letter-spacing:-.03em;line-height:1}
+.total span{font-size:.8125rem;color:var(--gris)}
+.forma{display:flex;gap:6px;margin:16px 0 4px;align-items:flex-end;flex-wrap:wrap}
 .forma div{display:flex;flex-direction:column;gap:4px;align-items:center;flex:0 0 auto}
-.forma i{width:16px;height:16px;border-radius:4px;background:var(--ok)}
-.forma i.mal{background:var(--mal)}.forma i.pend{background:var(--linea)}
-.forma i.s{background:transparent;box-shadow:inset 0 0 0 2px var(--ok)}.forma i.s.mal{box-shadow:inset 0 0 0 2px var(--mal)}
-.forma small{font-size:10.5px;color:var(--tenue);margin-top:2px}
-.nota{margin:12px 0 0;font-size:12.5px;line-height:1.5;color:var(--gris)}
+.forma i{width:18px;height:18px;border-radius:4px;background:var(--ok);display:flex;align-items:center;justify-content:center}
+.forma i svg{width:10px;height:10px;stroke:var(--sobre);stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.forma i.mal{background:transparent;box-shadow:inset 0 0 0 2px var(--mal)}.forma i.mal svg{stroke:var(--mal)}
+.forma i.pend{background:var(--linea)}
+.forma i.s{border-radius:50%}
+.forma small{font-size:.75rem;color:var(--tenue);margin-top:2px}
+.nota{margin:12px 0 0;font-size:.8125rem;line-height:1.5;color:var(--gris)}
 .tabla{list-style:none;margin:0;padding:0}
-.tabla li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--linea);font-size:13.5px}
+.tabla li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 14px;border-top:1px solid var(--linea);font-size:.84375rem}
 .tabla li:first-child{border-top:0}
 .tabla li b{font-weight:600;white-space:nowrap}
-.tabla li span small{color:var(--tenue);margin-left:6px;font-size:12px}
-.tabla .medida{grid-column:1/3;height:3px;border-radius:2px;background:var(--linea);overflow:hidden}
-.tabla .medida i{display:block;height:100%;background:var(--tinta);opacity:.8;border-radius:2px}
-.tabla li:first-child .medida i{background:var(--lima);opacity:1}
+.tabla li span small{color:var(--tenue);margin-left:6px;font-size:.75rem}
+.tabla .medida{grid-column:1/3;height:3px;margin-top:0}
+.tabla .medida i{background:var(--gris)}
+.tabla li:first-child .medida i{background:var(--c3)}
 
 .tiendas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
-.tiendas a{display:flex;flex-direction:column;justify-content:center;height:52px;padding:0 14px;border:1px solid #3A342F;border-radius:10px;text-decoration:none}
-.tiendas small{font-size:10.5px;color:var(--gris);line-height:1.2}.tiendas b{font-size:14.5px;font-weight:600;line-height:1.25}
+.tiendas a{display:flex;flex-direction:column;justify-content:center;min-height:52px;padding:6px 14px;border:1.5px solid var(--borde);border-radius:10px;text-decoration:none}
+.tiendas small{font-size:.75rem;color:var(--gris);line-height:1.2}.tiendas b{font-size:.90625rem;font-weight:600;line-height:1.25}
 
-footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--linea);font-size:12px;color:var(--tenue);line-height:1.6}
-footer p{margin:0 0 10px}footer a{color:var(--gris)}
+footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--linea);font-size:.75rem;color:var(--tenue);line-height:1.6}
+footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);font-weight:600}
 
 /* la barra de abajo: aparece al bajar, con un solo botón */
-.barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(27,24,21,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--linea);padding:10px 16px calc(10px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-.barra.visible{transform:none}
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--vidrio2);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--linea);padding:10px 16px calc(10px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+.barra.visible{transform:none;visibility:visible}
 .barra div{max-width:528px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.barra p{margin:0;font-size:12.5px;line-height:1.3;color:var(--gris);min-width:0}
-.barra p b{display:block;color:var(--tinta);font-size:13.5px;font-weight:600}
-.barra .btn{height:42px;padding:0 16px;font-size:14px;flex:none}
-@media (prefers-reduced-motion:reduce){.barra{transition:none}.vivo::before{animation:none}}
-@media (min-width:600px){h1{font-size:36px}main{padding-top:34px}}
+.barra p{margin:0;font-size:.78125rem;line-height:1.3;color:var(--gris);min-width:0}
+.barra p b{display:block;color:var(--tinta);font-size:.84375rem;font-weight:600}
+.barra .btn{min-height:44px;padding:0 16px;font-size:.875rem;flex:none}
+@media (prefers-reduced-motion:reduce){.barra,.abre{transition:none}.vivo::before,.hueso i{animation:none}}
+@media (min-width:600px){h1{font-size:2.25rem}main{padding-top:34px}}
 </style>
 </head>
 <body>
 <header class="tope"><div>
   <a class="marca" href="/app/" data-app="marca"><img src="/mano-a-mano-192.png" alt="" width="26" height="26">Mano a mano</a>
+  <button type="button" class="piel" data-piel aria-label="Cambiar la piel"><svg viewBox="0 0 24 24" aria-hidden="true"><path data-piel-dibujo d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg></button>
   <a class="ir" href="/app/#nba" data-app="tope">Abrir la app<svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
 </div></header>
 <main>
+<svg class="cancha" viewBox="0 0 230 170" aria-hidden="true"><path d="M40 0v70a75 75 0 00150 0V0"/><path d="M85 0v62h60V0"/><circle cx="115" cy="62" r="24"/><path d="M0 0v20a115 150 0 00230 0V0"/></svg>
 <div class="sobre"><i></i><span data-sobre>NBA</span></div>
 <h1>Los elegidos de hoy</h1>
 <p class="bajada">Los partidos de la noche donde el modelo tiene más confianza. Se publican a las 17 h, antes de que empiecen, y no se tocan.</p>
@@ -161,24 +208,31 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
   <div><b class="n" data-c-alta>–</b><span>con 80 % o más, en los desafíos</span></div>
 </div>
 
-<section class="panel">
-  <header><h2>Hoy</h2><small data-hoy-estado></small></header>
-  <div data-hoy><div class="vacio">Cargando…</div></div>
+<div class="aviso" data-aviso hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7 2.5 7h-17S6 15 6 9zM10 20a2 2 0 004 0"/></svg>
+  <p aria-live="polite"><b data-aviso-titulo>Recíbelos a las 17 h</b><span data-aviso-texto>Y a la mañana, cómo salieron.</span></p>
+  <button type="button" class="chico" data-aviso-activar>Activar avisos</button>
+  <button type="button" class="llave" data-aviso-quitar role="switch" aria-checked="true" aria-label="Avisos de los elegidos" hidden><i></i></button>
+</div>
+
+<section class="panel" aria-labelledby="t-hoy">
+  <header><h2 id="t-hoy">Hoy</h2><small data-hoy-estado></small></header>
+  <div data-hoy aria-busy="true"><div class="hueso" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="sr">Cargando los elegidos de hoy</span></div>
 </section>
 
-<section class="panel" data-resto hidden>
-  <header><h2 data-resto-titulo>El resto de la noche</h2><small>el número, en la app</small></header>
+<section class="panel" data-resto aria-labelledby="t-resto" hidden>
+  <header><h2 id="t-resto" data-resto-titulo>El resto de la noche</h2><small>el número, en la app</small></header>
   <ul class="filas" data-resto-lista></ul>
   <div class="accion">
     <a class="btn" href="/app/#nba" data-app="todos"><span data-resto-boton>Ver el número de cada partido</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    <p class="chico" data-prueba>En la app, con el plan NBA.</p>
+    <p class="chiquito" data-prueba>En la app, con el plan NBA.</p>
   </div>
 </section>
 <section class="panel" data-sin-resto>
   <div class="accion" style="border-top:0">
     <p><b>Los elegidos son solo los de más confianza.</b> En la app está el número del modelo para cada partido de la NBA y del fútbol, con la simulación y lo que cambia cada baja.</p>
     <a class="btn" href="/app/#nba" data-app="todos">Ver todos los partidos<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    <p class="chico" data-prueba>En la app, con el plan NBA.</p>
+    <p class="chiquito" data-prueba>En la app, con el plan NBA.</p>
   </div>
 </section>
 
@@ -190,24 +244,24 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
 
 <h3>Cómo le fue</h3>
 
-<section class="panel" data-ayer hidden>
-  <header><h2 data-titulo-ayer>El último día</h2><small class="n" data-cuenta-ayer></small></header>
+<section class="panel" data-ayer aria-labelledby="t-ayer" hidden>
+  <header><h2 id="t-ayer" data-titulo-ayer>El último día</h2><small class="n" data-cuenta-ayer></small></header>
   <ul class="filas" data-lista-ayer></ul>
 </section>
 
-<section class="panel">
-  <header><h2>Historial de los elegidos</h2><small data-desde></small></header>
-  <div class="cuerpo" data-historial><div class="vacio">Cargando…</div></div>
+<section class="panel" aria-labelledby="t-hist">
+  <header><h2 id="t-hist">Historial de los elegidos</h2><small data-desde></small></header>
+  <div class="cuerpo" data-historial><div class="hueso" style="padding:0" aria-hidden="true"><i></i><i></i></div></div>
 </section>
 
-<section class="panel">
-  <header><h2>Según su confianza</h2><small data-confianza-desde>en los desafíos</small></header>
-  <div data-confianza><div class="vacio">Cargando…</div></div>
+<section class="panel" aria-labelledby="t-conf">
+  <header><h2 id="t-conf">Según su confianza</h2><small data-confianza-desde>en los desafíos</small></header>
+  <div data-confianza><div class="hueso" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 </section>
 
-<section class="panel">
-  <header><h2>En los desafíos</h2><small>los últimos, terminados</small></header>
-  <div data-desafios><div class="vacio">Cargando…</div></div>
+<section class="panel" aria-labelledby="t-des">
+  <header><h2 id="t-des">En los desafíos</h2><small>los últimos, terminados</small></header>
+  <div data-desafios><div class="hueso" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
 </section>
 
 <h3>La app</h3>
@@ -218,7 +272,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
 <a class="btn sec" href="/app/" data-app="web">Abrir en el navegador, sin instalar</a>
 
 <footer>
-  <p><b style="color:var(--gris);font-weight:600">Cómo se arma.</b> A las 17 h (hora de Argentina) se guardan hasta tres partidos de la noche donde el modelo da 65 % o más y, a veces, una sorpresa: un partido donde elige al que la tabla de posiciones no da como favorito. Se guardan antes de que empiecen y no se cambian. Al día siguiente se cuenta cómo salió cada uno.</p>
+  <p><b>Cómo se arma.</b> A las 17 h (hora de Argentina) se guardan hasta tres partidos de la noche donde el modelo da 65 % o más y, a veces, una sorpresa: un partido donde elige al que la tabla de posiciones no da como favorito. Se guardan antes de que empiecen y no se cambian. Al día siguiente se cuenta cómo salió cada uno.</p>
   <p>Mano a mano es una app independiente, sin relación con ligas, clubes ni jugadores. El modelo estima probabilidades: no asegura resultados. Para mayores de 18.</p>
   <p><a href="/privacidad.html">Privacidad</a> · <a href="/terminos.html">Términos</a></p>
 </footer>
@@ -233,6 +287,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
 (function () {
   'use strict';
   var SB = { url: "{{SUPABASE_URL}}", anon: "{{SUPABASE_ANON}}" };
+  var VAPID = "{{VAPID_PUBLICA}}";
   var NBA_HOY = 'https://armaelquinteto.com/datos/nba-hoy.json';
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
@@ -252,10 +307,24 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
   var marcador = function (f) { var m = String(f.marcador || '').split('-'); if (m.length !== 2) return ''; return +f.eleccion === 1 ? m[0] + '–' + m[1] : m[1] + '–' + m[0]; };
   var CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>', CRUZ = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   var CANDADO = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6"/><path d="M5.3 7V5a2.7 2.7 0 015.4 0v2"/></svg>';
-
-  /* ── la campaña: ?c=CODIGO. Se guarda 30 días, viaja en los links a la app y se cuenta (una vez por teléfono) ── */
+  var ABRE = '<svg class="abre" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var leerLS = function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   var guardarLS = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  /* ── la piel: de noche o de día. Arranca con la de la app o la del teléfono; el botón la fija para esta página ── */
+  var raiz = document.documentElement, mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  var esDia = function () { var t = raiz.getAttribute('data-tema'); return t === 'dia' || (t === 'auto' && !!mql && mql.matches); };
+  function pintarPiel() {
+    var d = esDia(), b = $('[data-piel]'), m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', d ? '#F6F1EA' : '#14110F');
+    b.setAttribute('aria-label', d ? 'Cambiar a la piel de noche' : 'Cambiar a la piel de día');
+    $('[data-piel-dibujo]').setAttribute('d', d ? 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z' : 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M16 12a4 4 0 11-8 0 4 4 0 018 0z');
+  }
+  $('[data-piel]').addEventListener('click', function () { var t = esDia() ? 'noche' : 'dia'; raiz.setAttribute('data-tema', t); guardarLS('elegidos.tema', t); pintarPiel(); });
+  if (mql && mql.addEventListener) mql.addEventListener('change', pintarPiel);
+  pintarPiel();
+
+  /* ── la campaña: ?c=CODIGO. Se guarda 30 días, viaja en los links a la app y se cuenta (una vez por teléfono) ── */
   function hito(codigo, nombre, porDia) {
     if (!SB.url || !/^[a-z0-9_-]{1,24}$/.test(codigo) || !/^[a-z]{1,16}$/.test(nombre)) return;
     var ya = leerLS('elegidos.hitos') || {}, k = codigo + ':' + nombre + (porDia ? ':' + diaAR(ahora()) : '');
@@ -265,54 +334,131 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
   var campana = null;
   try {
     var u = new URL(location.href), c = (u.searchParams.get('c') || '').trim().toLowerCase();
-    if (/^[a-z0-9_-]{1,24}$/.test(c)) { guardarLS('elegidos.campana', { codigo: c, desde: ahora() }); u.searchParams.delete('c'); history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams : '') + u.hash); }
+    if (/^[a-z0-9_-]{1,24}$/.test(c)) {
+      /* el que llega tocando un aviso (c=aviso) se cuenta cada día y no pisa la campaña con la que vino la primera vez */
+      if (c === 'aviso') hito('elegidos-web', 'poraviso', true); else guardarLS('elegidos.campana', { codigo: c, desde: ahora() });
+      u.searchParams.delete('c'); history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams : '') + u.hash);
+    }
     var g = leerLS('elegidos.campana'); if (g && g.codigo && ahora() - g.desde < 30 * 864e5) campana = g.codigo;
   } catch (e) {}
   hito('elegidos-web', 'abrio', true);
   if (campana) hito(campana, 'llego');
-  /* cada puerta a la app cuenta dos cosas: que fue (fueapp, como siempre) y por cuál botón (por…) */
+  /* cada puerta a la app cuenta dos cosas: que fue (fueapp) y por cuál botón (por…) */
   var contar = function (n) { hito('elegidos-web', n); if (campana) hito(campana, n); };
-  $$('[data-app]').forEach(function (a) {
+  function enganchar(a) {
+    if (a.__listo) return; a.__listo = 1;
     if (campana) { var h = a.getAttribute('href'), i = h.indexOf('#'); a.setAttribute('href', (i < 0 ? h : h.slice(0, i)) + '?c=' + encodeURIComponent(campana) + (i < 0 ? '' : h.slice(i))); }
     a.addEventListener('click', function () { contar('fueapp'); contar('por' + a.getAttribute('data-app')); });
-  });
+  }
+  $$('[data-app]').forEach(enganchar);
   $$('[data-tienda]').forEach(function (a) { a.addEventListener('click', function () { contar('tienda'); }); });
 
-  /* la barra de abajo aparece cuando la cabecera ya no alcanza: al bajar un poco */
+  /* la barra de abajo aparece al bajar un poco */
   var barra = $('[data-barra]');
   var alBajar = function () { barra.classList.toggle('visible', (window.scrollY || document.documentElement.scrollTop || 0) > 220); };
   window.addEventListener('scroll', alBajar, { passive: true }); alBajar();
 
   function pedir(ruta, cuerpo) {
     return fetch(SB.url + '/rest/v1/' + ruta, { method: cuerpo ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', apikey: SB.anon, Authorization: 'Bearer ' + SB.anon }, body: cuerpo ? JSON.stringify(cuerpo) : undefined })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.status === 204 ? null : r.text().then(function (t) { return t ? JSON.parse(t) : null; }); });
   }
 
-  /* ── una fila: antes del partido (la hora), en juego, o terminado (el sello y el marcador) ── */
-  function filaHTML(f) {
-    var empezo = Date.parse(f.empieza) <= ahora(), fin = f.resultado != null, ok = salio(f), s = f.tipo === 'sorpresa';
+  /* ── los avisos: el teléfono se suscribe con el service worker del sitio y queda anotado al tema 'elegidos' ── */
+  (function () {
+    var caja = $('[data-aviso]'), titulo = $('[data-aviso-titulo]'), texto = $('[data-aviso-texto]'), activar = $('[data-aviso-activar]'), quitar = $('[data-aviso-quitar]');
+    if (!SB.url || !VAPID) return;
+    var puede = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    var b64 = function (s) { var p = (s + '===='.slice(0, (4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'), r = atob(p), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; };
+    function pintar(estado) {
+      caja.hidden = false; activar.disabled = false;
+      if (estado === 'activo') { titulo.textContent = 'Avisos activados'; texto.textContent = 'A las 17 h y a la mañana.'; activar.hidden = true; quitar.hidden = false; }
+      else if (estado === 'bloqueado') { titulo.textContent = 'Los avisos están bloqueados'; texto.textContent = 'Se habilitan en los permisos del navegador para este sitio.'; activar.hidden = true; quitar.hidden = true; }
+      else if (estado === 'iphone') { titulo.textContent = 'Avisos en iPhone'; texto.textContent = 'Agrega esta página a la pantalla de inicio y actívalos desde ahí.'; activar.hidden = true; quitar.hidden = true; }
+      else { titulo.textContent = 'Recíbelos a las 17 h'; texto.textContent = estado === 'fallo' ? 'No se pudo activar. Prueba de nuevo.' : 'Y a la mañana, cómo salieron.'; activar.hidden = false; quitar.hidden = true; }
+    }
+    if (!puede) { if (/iPhone|iPad|iPod/.test(navigator.userAgent || '')) pintar('iphone'); return; }
+    if (Notification.permission === 'denied') { pintar('bloqueado'); return; }
+    pintar('');
+    var suscripcion = function () { return navigator.serviceWorker.getRegistration('/').then(function (r) { return r ? r.pushManager.getSubscription() : null; }); };
+    if (leerLS('elegidos.avisos')) suscripcion().then(function (s) { if (s) pintar('activo'); else guardarLS('elegidos.avisos', 0); }).catch(function () {});
+    activar.addEventListener('click', function () {
+      activar.disabled = true;
+      navigator.serviceWorker.register('/sw.js').then(function () { return Notification.requestPermission(); }).then(function (p) {
+        if (p !== 'granted') { pintar(p === 'denied' ? 'bloqueado' : ''); return null; }
+        return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) }); }); })
+          .then(function (s) { var j = s.toJSON(); return pedir('rpc/anotar_aviso_tema', { p_endpoint: j.endpoint, p_claves: j.keys, p_tema: 'elegidos' }); })
+          .then(function () { guardarLS('elegidos.avisos', 1); pintar('activo'); contar('aviso'); });
+      }).catch(function () { pintar('fallo'); });
+    });
+    /* apagar: se saca del tema, pero la suscripción del teléfono queda (puede estar siguiendo a su club en el sitio) */
+    quitar.addEventListener('click', function () {
+      suscripcion().then(function (s) { return s ? pedir('rpc/borrar_aviso_tema', { p_endpoint: s.endpoint, p_tema: 'elegidos' }) : null; }).catch(function () {})
+        .then(function () { guardarLS('elegidos.avisos', 0); pintar(''); });
+    });
+  })();
+
+  /* ── la ficha: lo que rodea al partido, del archivo público de la NBA del día (se llena cuando llega) ── */
+  var FICHAS = {};
+  function descanso(e) { if (!e) return ''; if (+e.b2b) return 'jugó anoche'; var d = +e.descanso; return d >= 1 && d <= 9 ? d + (d === 1 ? ' día' : ' días') : ''; }
+  function bajas(e) {
+    var l = ((e && e.jugadores) || []).filter(function (j) { return j && j.ausente && +j.min >= 15; }).sort(function (a, b) { return b.min - a.min; });
+    if (!l.length) return 'sin bajas de peso';
+    return 'sin ' + l.slice(0, 2).map(function (j) { return esc(j.n) + ' (<span class="n">' + Math.round(+j.min) + '</span> min)'; }).join(' ni ') + (l.length > 2 ? ' y ' + (l.length - 2) + ' más' : '');
+  }
+  function fichaHTML(f, id) {
+    var p = FICHAS[String(f.partido)]; if (!p) return '';
+    var mio = +f.eleccion === 1 ? p.local : p.visita, otro = +f.eleccion === 1 ? p.visita : p.local, filas = '';
+    var dm = descanso(mio), dr = descanso(otro);
+    if (dm || dr) filas += '<dt>Descanso</dt><dd>' + esc(elegido(f)) + ': ' + (dm || 'sin dato') + ' · ' + esc(rival(f)) + ': ' + (dr || 'sin dato') + '</dd>';
+    filas += '<dt>Bajas</dt><dd>' + esc(elegido(f)) + ' ' + bajas(mio) + '. ' + esc(rival(f)) + ' ' + bajas(otro) + '.</dd>';
+    if (f.p_tabla != null) filas += '<dt>Por la tabla</dt><dd><span class="n">' + pct(f.p_tabla) + ' %</span> · el modelo dice <span class="n">' + pct(f.p) + ' %</span></dd>';
+    if (f.margen != null) filas += '<dt>Margen</dt><dd>el modelo espera <span class="n">+' + Math.round(+f.margen) + '</span> puntos</dd>';
+    return '<div class="ficha" id="' + id + '" hidden><dl>' + filas + '</dl><a href="/app/#nba" data-app="ficha">Ver el partido en la app<svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>';
+  }
+  var tramo = function (f) { var p = +f.p; return f.tipo === 'sorpresa' ? ['ts', 'sorpresa'] : p >= 0.85 ? ['t3', 'muy alta'] : p >= 0.75 ? ['t3', 'alta'] : ['t2', 'media']; };
+
+  /* ── una fila: antes del partido (la hora), en juego, o terminado (el sello y el marcador). Lo que se ve va
+        escondido del lector de pantalla, que lee una sola frase por fila. ── */
+  var nFila = 0;
+  function filaHTML(f, conFicha) {
+    var empezo = Date.parse(f.empieza) <= ahora(), fin = f.resultado != null, ok = salio(f), s = f.tipo === 'sorpresa', t = tramo(f);
     var izq = fin ? '<span class="sello">' + (ok ? CHECK : CRUZ) + '</span>' : empezo ? '<span class="vivo">vivo</span>' : '<span class="hora n">' + horaAR(f.empieza) + '</span>';
     var abajo = 'ante ' + esc(rival(f)) + (fin ? ' · ' + (ok ? 'salió ' : 'no salió ') + '<span class="n">' + esc(marcador(f)) + '</span>' : empezo ? ' · se está jugando' : (f.margen != null ? ' · margen <span class="n">+' + Math.round(+f.margen) + '</span>' : ''));
+    var frase = (s ? 'La sorpresa: ' : '') + elegido(f) + ' ante ' + rival(f) + ', ' + pct(f.p) + ' por ciento de confianza' + (s ? '' : ' (' + t[1] + ')') + '. ' +
+      (fin ? (ok ? 'Salió' : 'No salió') + ', ' + marcador(f).replace('–', ' a ') + '.' : empezo ? 'Se está jugando.' : 'Empieza a las ' + horaAR(f.empieza) + '.');
+    var id = 'ficha-' + (++nFila), ficha = conFicha && !fin ? fichaHTML(f, id) : '';
+    var adentro = '<span class="sr">' + esc(frase) + (ficha ? ' Ver el detalle.' : '') + '</span><span aria-hidden="true">' + izq + '</span>' +
+      '<span class="quien" aria-hidden="true"><b>' + esc(elegido(f)) + (fin ? '' : ' <span class="tramo">' + t[1] + '</span>') + '</b><small>' + abajo + '</small></span>' +
+      '<span class="conf n" aria-hidden="true">' + pct(f.p) + '<small>%</small></span>' + (ficha ? ABRE : '') +
+      '<span class="medida" aria-hidden="true"><i style="width:' + pct(f.p) + '%"></i></span>';
     var porque = s && !fin ? '<p class="porque">Por la tabla es al revés: <span class="n">' + pct(1 - +f.p_tabla) + ' %</span> para ' + esc(rival(f)) + '.' + (f.motivo ? ' Pero ' + esc(f.motivo) + '.' : '') + ' Va aparte del historial.</p>' : '';
-    return '<li class="fila' + (fin ? (ok ? ' ok' : ' mal') : '') + '">' + izq +
-      '<span class="quien"><b>' + esc(elegido(f)) + (s ? '<span class="marca-s">sorpresa</span>' : '') + '</b><small>' + abajo + '</small></span>' +
-      '<span class="conf n">' + pct(f.p) + '<small>%</small></span>' +
-      '<span class="medida"><i style="width:' + pct(f.p) + '%"></i></span>' + porque + '</li>';
+    return '<li class="fila ' + (fin ? (ok ? 'ok' : 'mal') : t[0]) + '">' + (ficha ? '<button type="button" class="cab" aria-expanded="false" aria-controls="' + id + '">' + adentro + '</button>' : '<div class="cab">' + adentro + '</div>') + porque + ficha + '</li>';
   }
+  /* abrir y cerrar una ficha */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button.cab') : null; if (!b) return;
+    var abierta = b.getAttribute('aria-expanded') === 'true', f = document.getElementById(b.getAttribute('aria-controls'));
+    b.setAttribute('aria-expanded', abierta ? 'false' : 'true'); if (f) f.hidden = abierta;
+    if (!abierta) contar('ficha');
+  });
+
+  var HOY = null;
   function pintarHoy(hoy, filas) {
+    HOY = { dia: hoy, filas: filas };
+    var caja = $('[data-hoy]'); caja.removeAttribute('aria-busy');
     var top = filas.filter(function (f) { return f.tipo === 'elegido'; }), s = filas.filter(function (f) { return f.tipo === 'sorpresa'; })[0];
     $('[data-sobre]').textContent = 'NBA · ' + fechaLarga(hoy);
     if (!top.length) {
       var temprano = horaDelDia() < 18;
       $('[data-hoy-estado]').textContent = temprano ? 'a las 17 h' : '';
-      $('[data-hoy]').innerHTML = '<div class="vacio">' + (temprano ? '<b>Los de hoy salen a las 17 h</b>Hora de Argentina, antes de que empiecen los partidos.' : '<b>Hoy el modelo no elige</b>Ningún partido de esta noche llega a 65 % de confianza.') + '</div>';
+      caja.innerHTML = '<div class="vacio">' + (temprano ? '<b>Los de hoy salen a las 17 h</b>Hora de Argentina, antes de que empiecen los partidos.' : '<b>Hoy el modelo no elige</b>Ningún partido de esta noche llega a 65 % de confianza.') + '</div>';
       return;
     }
     var todos = top.concat(s ? [s] : []), fin = todos.every(function (f) { return f.resultado != null; }), enJuego = todos.some(function (f) { return Date.parse(f.empieza) <= ahora(); });
     $('[data-hoy-estado]').textContent = fin ? top.filter(salio).length + ' de ' + top.length : enJuego ? 'en juego' : 'publicados a las 17 h';
-    var html = '<ul class="filas">' + todos.map(filaHTML).join('') + '</ul>';
+    var html = '<ul class="filas">' + todos.map(function (f) { return filaHTML(f, true); }).join('') + '</ul>';
     if (top.length >= 2 && !fin) html += '<div class="pie-panel"><span>' + (top.length === 2 ? 'Los dos' : 'Los ' + ['', '', '', 'tres', 'cuatro', 'cinco'][top.length]) + ' juntos</span><b class="n">' + pct(top.reduce(function (a, f) { return a * +f.p; }, 1)) + ' %</b></div>';
-    $('[data-hoy]').innerHTML = html;
+    caja.innerHTML = html; $$('[data-hoy] [data-app]').forEach(enganchar);
   }
   function pintarAyer(dia, filas) {
     var top = filas.filter(function (f) { return f.tipo === 'elegido'; }), s = filas.filter(function (f) { return f.tipo === 'sorpresa'; })[0];
@@ -321,7 +467,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
     var nombre = fechaDe(dia, true);
     $('[data-titulo-ayer]').textContent = 'El ' + nombre;
     $('[data-cuenta-ayer]').textContent = top.filter(salio).length + ' de ' + top.length;
-    $('[data-lista-ayer]').innerHTML = top.concat(s ? [s] : []).map(filaHTML).join('');
+    $('[data-lista-ayer]').innerHTML = top.concat(s ? [s] : []).map(function (f) { return filaHTML(f, false); }).join('');
     $('[data-c-ultimo]').textContent = top.filter(salio).length + ' de ' + top.length;
     $('[data-c-ultimo-r]').textContent = 'el ' + nombre;
   }
@@ -332,17 +478,21 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
     var dias = []; filas.forEach(function (f) { if (dias.indexOf(f.dia) < 0) dias.push(f.dia); });
     var primero = dias[dias.length - 1], bien = el.filter(salio).length;
     $('[data-desde]').textContent = 'desde el ' + fechaDe(primero);
-    $('[data-c-historial]').innerHTML = bien + ' de ' + el.length;
+    $('[data-c-historial]').textContent = bien + ' de ' + el.length;
     $('[data-c-historial-r]').textContent = 'historial desde el ' + fechaDe(primero);
     var html = '<div class="total"><b class="n">' + bien + ' de ' + el.length + '</b><span>elegidos que salieron · <span class="n">' + Math.round(100 * bien / el.length) + ' %</span></span></div>';
-    /* la racha: una columna por día, del más viejo al más nuevo; un cuadrado por elegido (la sorpresa, en hueco) */
-    html += '<div class="forma">' + dias.slice(0, 14).reverse().map(function (d) {
+    /* la racha: una columna por día, del más viejo al más nuevo; un cuadrado por elegido (la sorpresa, redonda).
+       Cada columna lleva su frase: los cuadrados solos no le dicen nada a quien no los ve o no distingue los colores. */
+    html += '<div class="forma">' + dias.slice(0, 16).reverse().map(function (d) {
       var l = filas.filter(function (f) { return f.dia === d; }).sort(function (a, b) { return (a.tipo === 'sorpresa') - (b.tipo === 'sorpresa') || a.orden - b.orden; });
-      return '<div>' + l.map(function (f) { return '<i class="' + (f.resultado == null ? 'pend' : salio(f) ? '' : 'mal') + (f.tipo === 'sorpresa' ? ' s' : '') + '" title="' + esc(elegido(f) + ' · ' + pct(f.p) + ' %') + '"></i>'; }).join('') + '<small class="n">' + (+d.slice(8)) + '</small></div>';
+      var e = l.filter(function (f) { return f.tipo === 'elegido' && f.resultado != null; });
+      return '<div><span class="sr">' + esc(fechaDe(d, true)) + ': ' + (e.length ? e.filter(salio).length + ' de ' + e.length : 'sin terminar') + '.</span>' +
+        l.map(function (f) { var pend = f.resultado == null, bienF = salio(f); return '<i aria-hidden="true" class="' + (pend ? 'pend' : bienF ? '' : 'mal') + (f.tipo === 'sorpresa' ? ' s' : '') + '">' + (pend ? '' : bienF ? CHECK : CRUZ) + '</i>'; }).join('') +
+        '<small class="n" aria-hidden="true">' + (+d.slice(8)) + '</small></div>';
     }).join('') + '</div>';
     var errados = el.filter(function (f) { return !salio(f); }).slice(0, 3);
     if (errados.length) html += '<p class="nota">Los que no salieron: ' + errados.map(function (f) { return esc(elegido(f)) + ' (' + pct(f.p) + ' %) ante ' + esc(rival(f)) + ', ' + esc(marcador(f)); }).join(' · ') + '.</p>';
-    if (so.length) html += '<p class="nota">Sorpresas, aparte: ' + so.filter(salio).length + ' de ' + so.length + '.</p>';
+    if (so.length) html += '<p class="nota">Sorpresas (las redondas), aparte: ' + so.filter(salio).length + ' de ' + so.length + '.</p>';
     $('[data-historial]').innerHTML = html;
   }
   function pintarConfianza(r) {
@@ -351,7 +501,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
     if (r.desde && r.hasta) $('[data-confianza-desde]').textContent = 'desafíos del ' + fechaDe(String(r.desde).slice(0, 10)) + ' al ' + fechaDe(String(r.hasta).slice(0, 10));
     $('[data-c-alta]').textContent = l[0].salieron + ' de ' + l[0].jugados;
     $('[data-confianza]').innerHTML = '<ul class="tabla">' + l.map(function (x) {
-      return '<li><span>Cuando dijo ' + esc(x.tramo) + '</span><b class="n">' + x.salieron + ' de ' + x.jugados + '</b><span class="medida"><i style="width:' + (x.jugados ? Math.round(100 * x.salieron / x.jugados) : 0) + '%"></i></span></li>';
+      return '<li><span>Cuando dijo ' + esc(x.tramo) + '</span><b class="n">' + x.salieron + ' de ' + x.jugados + '</b><span class="medida" aria-hidden="true"><i style="width:' + (x.jugados ? Math.round(100 * x.salieron / x.jugados) : 0) + '%"></i></span></li>';
     }).join('') + '</ul>';
   }
   function pintarDesafios(r) {
@@ -362,20 +512,20 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
       '<li><span style="color:var(--gris)">Los últimos ' + l.length + '</span><b class="n">' + r.modelo + ' de ' + r.jugados + '</b></li></ul>';
   }
 
-  /* ── el resto de la noche: los partidos que no son elegidos, con el número tapado. La lista sale del archivo
-        público de la NBA del día; de ahí se leen solo los equipos y la hora (el número no se toca ni se dibuja).
-        Si el archivo no llega, queda el bloque de texto de siempre. ── */
+  /* ── el resto de la noche: los partidos que no son elegidos, con el número tapado. Del archivo de la NBA se leen
+        solo los equipos y la hora (el número no se toca ni se dibuja). Si el archivo no llega, queda el bloque de texto. ── */
   function pintarResto(partidos, elegidosHoy) {
     var t = ahora(), ya = {}; elegidosHoy.forEach(function (f) { ya[String(f.partido)] = 1; });
     var l = (partidos || []).map(function (p) { return { id: String(p.id), empieza: Date.parse(p.fecha), local: p.local && (p.local.apodo || p.local.nombre), visita: p.visita && (p.visita.apodo || p.visita.nombre) }; })
       .filter(function (p) { return p.local && p.visita && p.empieza > t && p.empieza < t + 16 * 36e5 && !ya[p.id]; })
       .sort(function (a, b) { return a.empieza - b.empieza; });
     if (!l.length) return;
-    var n = l.length, cuantos = n === 1 ? 'Hay 1 partido más esta noche' : 'Hay ' + n + ' partidos más esta noche';
-    $('[data-resto-titulo]').textContent = cuantos;
+    var n = l.length;
+    $('[data-resto-titulo]').textContent = !elegidosHoy.length ? (n === 1 ? 'Esta noche hay 1 partido' : 'Esta noche hay ' + n + ' partidos') : n === 1 ? 'Hay 1 partido más esta noche' : 'Hay ' + n + ' partidos más esta noche';
     $('[data-resto-boton]').textContent = n === 1 ? 'Ver su número en la app' : 'Ver el número de los ' + n + ' en la app';
     $('[data-resto-lista]').innerHTML = l.slice(0, 8).map(function (p) {
-      return '<li class="fila cerrada"><span class="hora n">' + horaAR(new Date(p.empieza).toISOString()) + '</span><span class="quien"><b>' + esc(p.local) + ' – ' + esc(p.visita) + '</b></span><span class="tapado" aria-label="El número está en la app"><i aria-hidden="true">00 %</i>' + CANDADO + '</span></li>';
+      var h = horaAR(new Date(p.empieza).toISOString());
+      return '<li class="fila cerrada"><div class="cab"><span class="sr">' + esc(p.local + ' contra ' + p.visita + ', a las ' + h + '. El número está en la app.') + '</span><span class="hora n" aria-hidden="true">' + h + '</span><span class="quien" aria-hidden="true"><b>' + esc(p.local) + ' – ' + esc(p.visita) + '</b></span><span class="tapado" aria-hidden="true"><i>00 %</i>' + CANDADO + '</span></div></li>';
     }).join('');
     $('[data-resto]').hidden = false; $('[data-sin-resto]').hidden = true;
   }
@@ -388,11 +538,16 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}
     var anterior = filas.filter(function (f) { return f.dia < hoy; })[0];
     if (anterior) pintarAyer(anterior.dia, filas.filter(function (f) { return f.dia === anterior.dia; }));
     pintarHistorial(filas.filter(function (f) { return f.dia < hoy || f.resultado != null; }));
-  }).catch(function () { $('[data-hoy]').innerHTML = '<div class="vacio">No se pudieron traer los elegidos. Prueba en un rato.</div>'; $('[data-historial]').innerHTML = '<div class="vacio">—</div>'; });
+  }).catch(function () { var c = $('[data-hoy]'); c.removeAttribute('aria-busy'); c.innerHTML = '<div class="vacio">No se pudieron traer los elegidos. Prueba en un rato.</div>'; $('[data-historial]').innerHTML = '<div class="vacio">—</div>'; });
   pedir('rpc/modelo_por_confianza', {}).then(pintarConfianza).catch(function () { $('[data-confianza]').innerHTML = '<div class="vacio">—</div>'; });
   pedir('rpc/modelo_desafios', { p_cuantos: 5 }).then(pintarDesafios).catch(function () { $('[data-desafios]').innerHTML = '<div class="vacio">—</div>'; });
-  /* los otros partidos de la noche */
-  listos.then(function () { return fetch(NBA_HOY + '?t=' + Math.floor(ahora() / 6e5)); }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { pintarResto(d && d.partidos, elegidosHoy); }).catch(function () {});
+  /* los otros partidos de la noche, y la ficha de los elegidos */
+  listos.then(function () { return fetch(NBA_HOY + '?t=' + Math.floor(ahora() / 6e5)); }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+    var ps = (d && d.partidos) || [];
+    ps.forEach(function (p) { if (p && p.id != null) FICHAS[String(p.id)] = p; });
+    if (HOY && HOY.filas.some(function (f) { return FICHAS[String(f.partido)] && f.resultado == null; })) pintarHoy(HOY.dia, HOY.filas);
+    pintarResto(ps, elegidosHoy);
+  }).catch(function () {});
   /* la prueba gratis y el desafío de la semana (si le quedan partidos por empezar) */
   pedir('ajuste?select=clave,valor&clave=in.(desafio_oficial,prueba_mam_dias)').then(function (f) {
     var v = {}; (f || []).forEach(function (x) { v[x.clave] = x.valor; });

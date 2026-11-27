@@ -127,9 +127,10 @@ self.addEventListener("push", e => {
   const titulo = d.titulo || "Armá el 11";
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.cuerpo || "Salió el once del DT.",
-    icon: "/sitio-icono-192.png",
-    badge: "/sitio-icono-192.png",
-    tag: "once-dt",                 /* uno por vez: el nuevo pisa al anterior */
+    /* 25/11: los avisos de los elegidos traen su ícono y su etiqueta; los del once del DT, como siempre */
+    icon: d.icono || "/sitio-icono-192.png",
+    badge: d.icono || "/sitio-icono-192.png",
+    tag: d.tag || "once-dt",        /* uno por vez y por tema: el nuevo pisa al anterior */
     renotify: true,
     data: { url: d.url || "/" },
   }));

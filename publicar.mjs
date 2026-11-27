@@ -219,6 +219,15 @@ for (const t of ["probar.mjs", "probar-clubes.mjs", "probar-once.mjs", "probar-s
 
 if (soloPruebas) { console.log("\n  Solo pruebas. Listo.\n"); process.exit(0); }
 
+/* ─── 1 bis. el aviso de los elegidos (25/11/2026) ───────────────────────
+   En cada ronda, también en la corta: si los elegidos de hoy ya están y
+   todavía no se avisó, se avisa a los teléfonos suscriptos; lo mismo a la
+   mañana con el resultado. El propio archivo decide si hay algo que mandar
+   y anota el envío, así no se repite. Nunca corta la publicación: si falta
+   el archivo o falla, se sigue. */
+if (existsSync(aca("./avisos-elegidos.mjs")))
+  spawnSync(process.execPath, [aca("./avisos-elegidos.mjs").pathname], { stdio: "inherit", env: process.env });
+
 if (MODO === "corta") {
   console.log("\n" + linea);
   console.log("  RONDA CORTA · última completa hace " +
