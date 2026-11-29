@@ -400,9 +400,17 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
   /* ── la ficha: lo que rodea al partido, del archivo público de la NBA del día (se llena cuando llega) ── */
   var FICHAS = {};
   function descanso(e) { if (!e) return ''; if (+e.b2b) return 'jugó anoche'; var d = +e.descanso; return d >= 1 && d <= 9 ? d + (d === 1 ? ' día' : ' días') : ''; }
+  /* los que el parte da afuera y llevan más de 15 días sin jugar: los manda el archivo en `fuera` (29/11/2026).
+     Antes no se veían, y un equipo con cuatro lesionados largos salía "sin bajas de peso". */
+  function largas(e) { return ((e && e.fuera) || []).filter(function (j) { return j && j.n; }); }
+  function haceTiempo(nombre, e) {
+    var l = largas(e); if (!l.length) return '';
+    var n = l.slice(0, 4).map(function (j) { return esc(j.n); });
+    return esc(nombre) + ': ' + (l.length > 4 ? n.join(', ') + ' y ' + (l.length - 4) + ' más' : n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] : n[0]);
+  }
   function bajas(e) {
     var l = ((e && e.jugadores) || []).filter(function (j) { return j && j.ausente && +j.min >= 15; }).sort(function (a, b) { return b.min - a.min; });
-    if (!l.length) return 'sin bajas de peso';
+    if (!l.length) return largas(e).length ? 'sin bajas nuevas' : 'sin bajas de peso';
     return 'sin ' + l.slice(0, 2).map(function (j) { return esc(j.n) + ' (<span class="n">' + Math.round(+j.min) + '</span> min)'; }).join(' ni ') + (l.length > 2 ? ' y ' + (l.length - 2) + ' más' : '');
   }
   function fichaHTML(f, id) {
@@ -411,6 +419,8 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
     var dm = descanso(mio), dr = descanso(otro);
     if (dm || dr) filas += '<dt>Descanso</dt><dd>' + esc(elegido(f)) + ': ' + (dm || 'sin dato') + ' · ' + esc(rival(f)) + ': ' + (dr || 'sin dato') + '</dd>';
     filas += '<dt>Bajas</dt><dd>' + esc(elegido(f)) + ' ' + bajas(mio) + '. ' + esc(rival(f)) + ' ' + bajas(otro) + '.</dd>';
+    var lejos = [haceTiempo(elegido(f), mio), haceTiempo(rival(f), otro)].filter(Boolean);
+    if (lejos.length) filas += '<dt>Bajas largas</dt><dd>' + lejos.join(' · ') + '</dd>';
     if (f.p_tabla != null) filas += '<dt>Por la tabla</dt><dd><span class="n">' + pct(f.p_tabla) + ' %</span> · el modelo dice <span class="n">' + pct(f.p) + ' %</span></dd>';
     if (f.margen != null) filas += '<dt>Margen</dt><dd>el modelo espera <span class="n">+' + Math.round(+f.margen) + '</span> puntos</dd>';
     return '<div class="ficha" id="' + id + '" hidden><dl>' + filas + '</dl><a href="/app/#nba" data-app="ficha">Ver el partido en la app<svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>';
