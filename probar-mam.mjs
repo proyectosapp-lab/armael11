@@ -45,6 +45,7 @@ const TOKEN = "x." + Buffer.from(JSON.stringify({ sub: UID, exp: 9999999999, is_
 const SESION = { access_token: TOKEN, refresh_token: "r", user: { id: UID, is_anonymous: true } };
 let DESAFIO = null; const LLAMADAS = []; const HITOS = []; let PRUEBA_MAM = null; let PAGADO = false; const COBRA = { futbol: "si", tenis: "si", nba: "si" }; let RACHA_MOCK = { desafios: 2, jugados: 23, modelo: 17, arriba: 2 }; let PAUSA = "";   // el ajuste pausa_tenis (11/11): con texto, el tenis está en pausa   // los ajustes cobra / cobra_sacavos / cobra_quinteto   // PAGADO: la tienda simulada ya cobró (ver "la compra adentro del teléfono")
 const EN = (h) => new Date(Date.now() + h * 36e5).toISOString();
+let SIN_OFICIAL = false;   // 2/12: para probar Hoy sin desafío abierto
 const OFICIAL = { codigo: "OFI777", nombre: "El desafío del finde", estado: "abierto", creador: "manoamano", oficial: true, total: 312, soy: false, modelo_puntos: 0, modelo_juega: 3,
   partidos: [["futbol", "901", "Racing", "Independiente", 20], ["tenis", "t9", "Sinner", "Alcaraz", 26], ["nba", "n9", "Lakers", "Celtics", 30]].map(([deporte, partido, local, visita, h]) =>
     ({ deporte, partido, local, visita, empieza: EN(h), rotulo: null, opciones: deporte === "futbol" ? 3 : 2, resultado: null, empezo: false, modelo: null, modelo_p: null, mia: null, elecciones: null })),
@@ -64,7 +65,7 @@ async function simularBackend(page) {
     if (/\/rest\/v1\/perfil/.test(url)) return ok([{ id: SESION.user.id, usuario: "fausto", plan: "gratis", premium_hasta: null }]);
     if (/\/rest\/v1\/pase/.test(url)) return ok(PAGADO ? [{ producto: "sacavos", hasta: new Date(Date.now() + 30 * 864e5).toISOString() }] : []);
     if (/functions\/v1\/pago-apple/.test(url)) { PAGADO = true; LLAMADAS.push("AUTH " + (req.headers()["authorization"] || "")); return ok({ ok: true, plan: "tenis", planes: ["tenis"] }); }
-    if (/\/rest\/v1\/ajuste.*desafio_oficial/.test(url)) return ok([{ clave: "desafio_oficial", valor: "OFI777" }]);
+    if (/\/rest\/v1\/ajuste.*desafio_oficial/.test(url)) return ok(SIN_OFICIAL ? [] : [{ clave: "desafio_oficial", valor: "OFI777" }]);
     if (/\/rest\/v1\/ajuste/.test(url)) return ok([{ clave: "cobra", valor: COBRA.futbol }, { clave: "cobra_sacavos", valor: COBRA.tenis }, { clave: "cobra_quinteto", valor: COBRA.nba }].concat(PAUSA ? [{ clave: "pausa_tenis", valor: PAUSA }] : []));
     if (/\/rest\/v1\/prueba/.test(url)) return ok([]);
     if (/rpc\/ponerme_apodo/.test(url)) return ok("fausto");
@@ -108,43 +109,71 @@ await simularBackend(page);
 
 console.log("\n── la primera vez ──");
 await page.goto(BASE + "/index.html"); await page.waitForTimeout(1500);
-// 31/10: la primera vez ya no pregunta los deportes: entra directo a Desafíos, siguiendo los tres
+// 31/10: la primera vez ya no pregunta los deportes: entra directo, siguiendo los tres. 2/12: entra a Hoy, la portada.
 ok(await page.isHidden("#mam-bienvenida"), "la primera vez no hay pregunta de deportes: entra directo");
 ok((await page.evaluate(() => localStorage.getItem("mam.deportes"))) === '["futbol","tenis","nba"]', "…y sigue los tres deportes (se cambian en Cuenta)");
-ok(await page.isVisible("#mam-desafios"), "…y abre en Desafíos");
+ok(await page.isVisible("#mam-hoy") && await page.isHidden("#mam-desafios"), "…y abre en Hoy, la portada");
+ok((await page.$$eval("#mam-barra [data-pestana]", (b) => b.map((x) => x.dataset.pestana).join(","))) === "hoy,partidos,juga,desafios,cuenta" && (await page.getAttribute('#mam-barra [data-pestana="hoy"]', "aria-selected")) === "true", "Hoy es la primera pestaña de la barra y está marcada");
+ok(await page.isHidden("#mam-deportes"), "en Hoy la fila de deportes no se ve (son los tres juntos)");
+// aunque la última vez haya quedado en otra pestaña, la app abre en Hoy
+await page.click('#mam-barra [data-pestana="cuenta"]'); await page.waitForTimeout(300); await page.reload(); await page.waitForTimeout(1500);
+ok(await page.isVisible("#mam-hoy") && await page.isHidden("#mam-cuenta"), "cerrar en Cuenta y volver a abrir: abre en Hoy");
 // el resto de la prueba sigue con alguien que eligió fútbol y tenis (lo que antes hacía la bienvenida)
 await page.evaluate(() => { localStorage.setItem("mam.deportes", '["futbol","tenis"]'); localStorage.setItem("mam.deporte", '"futbol"'); });
 await page.goto(BASE + "/index.html"); await page.waitForTimeout(1500);
 const deportesVisibles = await page.$$eval("#mam-deportes [data-deporte]:not([hidden])", (b) => b.map((x) => x.dataset.deporte));
 ok(JSON.stringify(deportesVisibles) === JSON.stringify(["futbol", "tenis"]), "arriba quedan los deportes elegidos: " + deportesVisibles.join(", "));
 ok((await page.evaluate(() => localStorage.getItem("mam.deportes"))) === '["futbol","tenis"]', "la elección queda guardada");
-ok(await page.isVisible("#mam-desafios"), "al volver a abrir, sigue en Desafíos");
-await page.waitForSelector("#mam-desafios .mam-oficial", { timeout: 8000 }).catch(() => {});
-ok(await page.isVisible("#mam-desafios .mam-oficial"), "arriba de todo, el desafío de la semana");
-const txtOf = await page.textContent("#mam-desafios .mam-oficial");
+ok(await page.isVisible("#mam-hoy"), "al volver a abrir, abre en Hoy");
+await page.waitForSelector("#mam-hoy .mam-oficial", { timeout: 8000 }).catch(() => {});
+ok(await page.isVisible("#mam-hoy .mam-oficial"), "en Hoy está el desafío abierto para todos");
+const txtOf = await page.textContent("#mam-hoy .mam-oficial");
 ok(txtOf.includes("El desafío del finde") && txtOf.includes("312 juegan"), "…con el nombre y cuántos juegan (" + txtOf.replace(/\s+/g, " ").slice(0, 90) + ")");
-ok((await page.textContent("#mam-desafios [data-oficial-jugar]")).trim() === "Jugar", "…y el botón Jugar");
-OFICIAL.total = 4; await page.evaluate(() => window.mamDesafios.pintarLista()); await page.waitForSelector("#mam-desafios .mam-oficial", { timeout: 8000 }).catch(() => {});
-const txtPocos = await page.textContent("#mam-desafios .mam-oficial");
+ok((await page.textContent("#mam-hoy [data-oficial-jugar]")).trim() === "Jugar", "…y el botón Jugar");
+OFICIAL.total = 4; await page.evaluate(() => window.mam.ir('hoy', null, true)); await page.waitForTimeout(700); await page.waitForSelector("#mam-hoy .mam-oficial", { timeout: 8000 }).catch(() => {});
+const txtPocos = await page.textContent("#mam-hoy .mam-oficial");
 ok(txtPocos.includes("abierto para todos") && !/\b4 juegan/.test(txtPocos), "con menos de 10 no muestra el número: 'abierto para todos'");
 OFICIAL.partidos[0].resultado = 1; OFICIAL.partidos[0].empezo = true; OFICIAL.jugadores = [{ apodo: "lucho", puntos: 1, creador: false, yo: false, elegidos: 3 }];
-await page.evaluate(() => window.mamDesafios.pintarLista()); await page.waitForSelector("#mam-desafios .mam-oficial .mam-ganador", { timeout: 8000 }).catch(() => {});
-ok(/Va primero\s*lucho/.test(await page.textContent("#mam-desafios .mam-oficial")), "la tarjeta del desafío de la semana dice quién va primero");
-ok(await page.isVisible("#mam-desafios .mam-oficial [data-compartir-resultado]"), "…con botón para compartir cómo va");
-await page.click("#mam-desafios .mam-oficial [data-compartir-resultado]"); await page.waitForTimeout(600);
-ok(await page.isVisible("#mam-desafios .mam-oficial img.mam-imagen"), "…y la imagen se genera ahí mismo");
+await page.evaluate(() => window.mam.ir('hoy', null, true)); await page.waitForTimeout(700); await page.waitForSelector("#mam-hoy .mam-oficial .mam-ganador", { timeout: 8000 }).catch(() => {});
+ok(/Va primero\s*lucho/.test(await page.textContent("#mam-hoy .mam-oficial")), "la tarjeta del desafío de la semana dice quién va primero");
+ok(await page.isVisible("#mam-hoy .mam-oficial [data-compartir-resultado]"), "…con botón para compartir cómo va");
+await page.click("#mam-hoy .mam-oficial [data-compartir-resultado]"); await page.waitForTimeout(600);
+ok(await page.isVisible("#mam-hoy .mam-oficial img.mam-imagen"), "…y la imagen se genera ahí mismo");
 OFICIAL.partidos[0].resultado = null; OFICIAL.partidos[0].empezo = false;
-OFICIAL.total = 312; await page.evaluate(() => window.mamDesafios.pintarLista());
-await page.waitForSelector("#mam-desafios .mam-destacado", { timeout: 20000 }).catch(() => {});
-const dest = await page.$$eval("#mam-desafios .mam-destacado", (b) => b.map((x) => x.className.replace("mam-destacado ", "") + ": " + x.textContent.replace(/\s+/g, " ").trim()));
+OFICIAL.total = 312; await page.evaluate(() => window.mam.ir('hoy', null, true)); await page.waitForTimeout(700);
+await page.waitForSelector("#mam-hoy .mam-destacado", { timeout: 20000 }).catch(() => {});
+const dest = await page.$$eval("#mam-hoy .mam-destacado", (b) => b.map((x) => x.className.replace("mam-destacado ", "") + ": " + x.textContent.replace(/\s+/g, " ").trim()));
 console.log("    " + dest.join("\n    "));
 ok(dest.length >= 1 && dest.length <= 5, "el modelo, hoy: entre 1 y 5 partidos destacados (" + dest.length + ")");
 ok(dest.filter((x) => x.startsWith("futbol")).length <= 1 && dest.filter((x) => x.startsWith("tenis")).length <= 2 && dest.filter((x) => x.startsWith("nba")).length <= 2, "a lo sumo 1 de fútbol, 2 de tenis y 2 de NBA");
 ok(dest.every((x) => /va con\s*.+\d+%/.test(x)), "cada uno dice con quién va el modelo y su número");
-const txtHoy = await page.textContent("#mam-desafios .mam-destacados");
+const txtHoy = await page.textContent("#mam-hoy .mam-destacados");
 ok(!/cuota|apuest|pick|fija|value|acert|ganá|prode|quiniela|premio|plata/i.test(txtHoy + txtOf), "sin palabras de apuestas en Hoy");
+await page.evaluate(() => { document.getElementById("mam-hoy").scrollTop = 0; });
+{ const pos = await page.evaluate(() => { const m = document.querySelector("#mam-hoy .mam-destacados"), o = document.querySelector("#mam-hoy .mam-oficial"), c = document.querySelector("#mam-hoy .mam-hoy-cab"); return { modelo: m.getBoundingClientRect().top, oficial: o.getBoundingClientRect().top, cab: c.getBoundingClientRect().top, alto: innerHeight, nada: document.querySelector("#mam-hoy [data-nada]").hidden }; });
+  ok(pos.cab < pos.modelo && pos.modelo < pos.oficial, "el orden de la portada: el modelo arriba, el desafío abierto para todos debajo");
+  ok(pos.modelo < pos.alto * .25, "'El modelo, hoy' se ve sin bajar, en el primer cuarto de la pantalla (" + Math.round(pos.modelo) + " de " + pos.alto + ")");
+  ok(pos.nada === true, "con partidos y desafío, no aparece el cartel de 'hoy no hay'"); }
 await page.screenshot({ path: aca("./app/captura-0-hoy.png") });
-const hayPlanes = await page.isVisible("#mam-desafios [data-planes]");
+// volver a Hoy no parpadea: lo que estaba sigue ahí mientras se refresca
+await page.click('#mam-barra [data-pestana="cuenta"]'); await page.waitForTimeout(200); await page.click('#mam-barra [data-pestana="hoy"]');
+ok((await page.$$("#mam-hoy .mam-destacado")).length === dest.length && !/Mirando los partidos/.test(await page.textContent("#mam-hoy")), "al volver a Hoy, los partidos siguen ahí (no vuelve a 'Mirando los partidos…')");
+// Jugar: el desafío se abre en Desafíos, y el botón de arriba trae de vuelta a Hoy
+await page.click("#mam-hoy [data-oficial-jugar]"); await page.waitForTimeout(900);
+ok(await page.isVisible("#mam-desafios .mam-portada") && await page.isHidden("#mam-hoy") && (await page.getAttribute('#mam-barra [data-pestana="desafios"]', "aria-selected")) === "true", "Jugar abre el desafío, en la pestaña Desafíos");
+ok((await page.textContent("#mam-desafios [data-volver]")).trim() === "Hoy", "…con el botón para volver a Hoy");
+await page.click("#mam-desafios [data-volver]"); await page.waitForTimeout(500);
+ok(await page.isVisible("#mam-hoy") && await page.isVisible("#mam-hoy .mam-oficial"), "…que vuelve a la portada");
+// sin partidos con número y sin desafío abierto: se dice, y se manda a Partidos
+{ SIN_OFICIAL = true;
+  await page.evaluate(() => { const h = document.getElementById("mam-hoy"); h.innerHTML = ""; window.mamDesafios.pintarHoy({ ir: (p, d) => window.mam.ir(p, d), destacados: async () => ({ lista: [], listos: true, faltan: 0, total: { futbol: 0, tenis: 0, nba: 0 } }) }); });
+  await page.waitForFunction(() => { const n = document.querySelector("#mam-hoy [data-nada]"); return n && !n.hidden; }, null, { timeout: 9000 }).catch(() => {});
+  ok(await page.isVisible("#mam-hoy [data-nada]") && (await page.$("#mam-hoy .mam-destacado")) === null && (await page.$("#mam-hoy .mam-oficial")) === null, "sin partidos con número ni desafío abierto, Hoy lo dice en vez de quedar vacío");
+  await page.click("#mam-hoy [data-ir-partidos]"); await page.waitForTimeout(400);
+  ok((await page.evaluate(() => window.mam.estado().pestana)) === "partidos", "…y el botón lleva a Partidos");
+  SIN_OFICIAL = false; await page.evaluate(() => { document.getElementById("mam-hoy").innerHTML = ""; window.mam.ir("hoy", null, true); }); await page.waitForSelector("#mam-hoy .mam-destacado", { timeout: 20000 }).catch(() => {}); }
+
+const hayPlanes = await page.isVisible("#mam-hoy [data-planes]");
 console.log("    (botón Ver los planes: " + (hayPlanes ? "sí" : "no, no hay otros partidos con número en el fixture de prueba") + ")");
 const elegidos1 = await page.evaluate(() => { const l = window.mam.partidos(); return window.mam.elegirDestacados(l.map((p) => ({ ...p, m: { eleccion: 1, p: .5 } })), new Date().toISOString().slice(0, 10)).map((p) => p.deporte + ":" + p.partido).join(","); });
 const elegidos2 = await page.evaluate(() => { const l = window.mam.partidos(); return window.mam.elegirDestacados(l.map((p) => ({ ...p, m: { eleccion: 1, p: .5 } })), new Date().toISOString().slice(0, 10)).map((p) => p.deporte + ":" + p.partido).join(","); });
@@ -210,10 +239,13 @@ console.log("\n── desafíos: apodo → crear → ver → elegir ──");
 await page.click('#mam-barra [data-pestana="desafios"]'); await page.waitForTimeout(400);
 ok(await page.isVisible("#mam-desafios [data-form-apodo]"), "sin cuenta pide un apodo");
 ok(await page.isHidden("#mam-deportes"), "en Desafíos la fila de deportes no se ve (son los tres juntos)");
+ok((await page.$("#mam-desafios .mam-oficial")) === null && (await page.$("#mam-desafios .mam-destacados")) === null, "Desafíos queda para los tuyos: ni el modelo ni el desafío abierto para todos (están en Hoy)");
 await page.fill("#mam-desafios [data-form-apodo] input", "Fausto");
 await page.click("#mam-desafios [data-form-apodo] button"); await page.waitForTimeout(800);
 ok(LLAMADAS.some((l) => /auth\/v1\/signup/.test(l)) && LLAMADAS.some((l) => /ponerme_apodo/.test(l)), "crea la cuenta anónima y pone el apodo");
 ok(await page.isVisible("#mam-desafios [data-crear]"), "después del apodo aparece la lista con Crear");
+await page.waitForSelector("#mam-desafios [data-ir-hoy]", { timeout: 5000 }).catch(() => {});
+ok(await page.isVisible("#mam-desafios [data-ir-hoy]"), "sin desafíos propios, la lista ofrece ir a ver el abierto para todos (en Hoy)");
 await page.click("#mam-desafios [data-crear]"); await page.waitForTimeout(500);
 const tarjetas = await page.$$("#mam-desafios .mam-partido");
 ok(tarjetas.length === 5, "la pantalla de crear lista los 5 partidos (el del calendario NBA incluido)");
@@ -435,14 +467,14 @@ const CAPACITOR = (plataforma) => `
   };
   window.__RESENAS = 0;
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => ${JSON.stringify(plataforma)}, Plugins: { Purchases, Haptics: { impact() {} }, App: { addListener() { return { remove() {} }; } }, InAppReview: { requestReview: async () => { window.__RESENAS++; } } } };
-  try { localStorage.setItem("mam.deportes", '["futbol","tenis","nba"]'); localStorage.setItem("mam.pestana", '"cuenta"'); } catch (e) {}
+  try { localStorage.setItem("mam.deportes", '["futbol","tenis","nba"]'); } catch (e) {}
 `;
 for (const plataforma of ["ios", "android"]) {
   const ctx2 = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-AR" });
   const p2 = await ctx2.newPage(); p2.on("pageerror", (e) => errores.push(plataforma + ": " + e.message));
   await simularBackend(p2); await p2.addInitScript(CAPACITOR(plataforma));
   PAGADO = false; LLAMADAS.length = 0; COBRA.nba = plataforma === "android" ? "no" : "si";   // en Android se prueba un deporte abierto
-  await p2.goto(BASE + "/index.html"); await p2.waitForTimeout(1200);
+  await p2.goto(BASE + "/index.html#cuenta"); await p2.waitForTimeout(1200);
   const rc = () => p2.evaluate(() => window.__RC.llamadas);
   let ll = await rc();
   ok(ll.some((l) => l[0] === "configure") && ll.some((l) => l[0] === "getProducts"), plataforma + ": sin cuenta, la tienda arranca y pide los precios");
@@ -483,8 +515,8 @@ console.log("\n── la compra en la web (Mercado Pago, armael11.com/app) ─�
   const ctx3 = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-AR" });
   const p3 = await ctx3.newPage(); p3.on("pageerror", (e) => errores.push("web: " + e.message));
   await simularBackend(p3); PAGADO = false; LLAMADAS.length = 0;
-  await p3.addInitScript(() => { try { localStorage.setItem("mam.deportes", '["futbol","tenis","nba"]'); localStorage.setItem("mam.pestana", '"cuenta"'); } catch (e) {} });
-  await p3.goto(BASE + "/index.html"); await p3.waitForTimeout(1200);
+  await p3.addInitScript(() => { try { localStorage.setItem("mam.deportes", '["futbol","tenis","nba"]'); } catch (e) {} });
+  await p3.goto(BASE + "/index.html#cuenta"); await p3.waitForTimeout(1200);
   await p3.fill("#mam-cuenta [data-form-apodo] input[name=apodo]", "fausto"); await p3.click("#mam-cuenta [data-form-apodo] button"); await p3.waitForTimeout(1200);
   const planes = await p3.$$eval("#mam-cuenta [data-plan]", (b) => b.map((x) => x.dataset.plan + " " + x.querySelector(".precio").textContent));
   ok(planes.length === 4 && /mam\.futbol \$2\.990 \/ mes/.test(planes[0]) && /mam\.todo \$5\.990 \/ mes/.test(planes[3]), "los cuatro planes muestran el precio en pesos que dijo el servidor (" + planes.join(" · ") + ")");
@@ -512,8 +544,8 @@ console.log("\n── entrar con un código por mail (no un link) ──");
   const ctx4 = await navegador.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-AR" });
   const p4 = await ctx4.newPage(); p4.on("pageerror", (e) => errores.push("código: " + e.message));
   await simularBackend(p4); LLAMADAS.length = 0;
-  await p4.addInitScript(() => { try { localStorage.setItem("mam.deportes", '["futbol","tenis","nba"]'); localStorage.setItem("mam.pestana", '"cuenta"'); } catch (e) {} });
-  await p4.goto(BASE + "/index.html"); await p4.waitForTimeout(1200);
+  await p4.addInitScript(() => { try { localStorage.setItem("mam.deportes", '["futbol","tenis","nba"]'); } catch (e) {} });
+  await p4.goto(BASE + "/index.html#cuenta"); await p4.waitForTimeout(1200);
   ok(await p4.isVisible("#mam-cuenta [data-form-apodo]") && await p4.isVisible("#mam-cuenta [data-con-mail]") && !(await p4.$("#mam-cuenta [data-form-entrar]")), "una sola pantalla: el apodo arriba y 'ya tengo cuenta' plegado");
   await p4.click("#mam-cuenta [data-con-mail]"); await p4.waitForTimeout(300);
   ok(await p4.isVisible("#mam-cuenta [data-codigo]") && !(await p4.$("#mam-cuenta [data-link]")) && (await p4.$$("#mam-cuenta [data-ojo]")).length === 1, "desplegado: pide el mail, ofrece el código (no un link) y la contraseña con ojito");
@@ -637,7 +669,7 @@ console.log("\n── la racha cuando el modelo no quedó arriba en todos (11/11
 {
   RACHA_MOCK = { desafios: 3, jugados: 32, modelo: 23, arriba: 2 };
   await page.goto(BASE + "/index.html#oficial"); await page.reload(); await page.waitForTimeout(2200);
-  const rt = (await page.textContent("#mam-desafios [data-racha]")).replace(/\s+/g, " ").trim();
+  const rt = (await page.textContent("#mam-hoy [data-racha]")).replace(/\s+/g, " ").trim();
   ok(/23 de 32/.test(rt) && /últimos 3 desafíos/.test(rt), "dice el número y de cuántos desafíos (" + rt + ")");
   ok(!/arriba/i.test(rt) && !/2 de 3/.test(rt), "…y no dice en cuántos quedó arriba: no se deja ver que alguien le ganó");
   RACHA_MOCK = { desafios: 2, jugados: 23, modelo: 17, arriba: 2 };
@@ -645,7 +677,7 @@ console.log("\n── la racha cuando el modelo no quedó arriba en todos (11/11
 }
 
 console.log("\n── sin desbordes a 390 ──");
-for (const p of ["partidos", "juga", "desafios", "cuenta"]) { await page.click(`#mam-barra [data-pestana="${p}"]`); await page.waitForTimeout(300); const ancho = await page.evaluate(() => document.documentElement.scrollWidth); ok(ancho <= 390, p + ": sin scroll horizontal (" + ancho + ")"); }
+for (const p of ["hoy", "partidos", "juga", "desafios", "cuenta"]) { await page.click(`#mam-barra [data-pestana="${p}"]`); await page.waitForTimeout(300); const ancho = await page.evaluate(() => document.documentElement.scrollWidth); ok(ancho <= 390, p + ": sin scroll horizontal (" + ancho + ")"); }
 
 console.log("\n── errores de consola ──");
 ok(errores.length === 0, errores.length ? "hubo errores: " + errores.slice(0, 5).join(" | ") : "ninguno");

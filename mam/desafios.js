@@ -18,6 +18,7 @@
     return ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][dt.getUTCDay()] + ' ' + d + '/' + m;
   }
   let raizEl = null, ctx = null, vista = { que: 'lista' }, cache = {};
+  let hoyEl = null, desdeHoy = null;   // 2/12: la pestaña Hoy, y el desafío que se abrió desde ahí (para volver a Hoy y no a la lista)
   const $ = (q) => raizEl.querySelector(q);
   const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const leer = (k, def) => { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } };
@@ -43,7 +44,7 @@
     return `<div class="mam-racha"><b>${r.modelo} de ${r.jugados}</b><span>El modelo, en ${n === 1 ? 'el último desafío' : 'los últimos <strong>' + n + ' desafíos</strong>'}.${veces ? ` <strong>${esc(veces[0].toUpperCase() + veces.slice(1))}.</strong>` : ''}</span></div>`;
   }
   const racha = (d) => (d.oficial || !d.soy) ? `<div data-racha>${rachaHTML(RACHA || null)}</div>` : '';
-  function pintarRacha() { traerRacha().then((r) => { if (!raizEl) return; raizEl.querySelectorAll('[data-racha]').forEach((el) => { el.innerHTML = rachaHTML(r); }); }); }
+  function pintarRacha() { traerRacha().then((r) => { for (const donde of [raizEl, hoyEl]) if (donde) donde.querySelectorAll('[data-racha]').forEach((el) => { el.innerHTML = rachaHTML(r); }); }); }
 
   // ── el apodo, antes que nada ──
   function necesitaApodo() { const c = CU(); return !(c && c.quienSoy() && c.perfil()); }
@@ -68,19 +69,25 @@
 
   // ── la lista ──
   async function pintarLista() {
-    vista = { que: 'lista' };
-    if (necesitaApodo()) { raizEl.innerHTML = `${HOY_HTML}<div class="mam-seccion"><span>Tus desafíos</span><small>contra tus amigos y contra el modelo</small></div>${apodoHTML()}${comoFuncionaHTML()}`; engancharApodo(pintarLista); pintarHoy(); return; }
-    raizEl.innerHTML = `${HOY_HTML}<div class="mam-seccion"><span>Tus desafíos</span><small>contra tus amigos y contra el modelo</small></div>
+    vista = { que: 'lista' }; desdeHoy = null;
+    if (necesitaApodo()) { raizEl.innerHTML = `<div class="mam-seccion"><span>Tus desafíos</span><small>contra tus amigos y contra el modelo</small></div>${apodoHTML()}${comoFuncionaHTML()}`; engancharApodo(pintarLista); return; }
+    raizEl.innerHTML = `<div class="mam-seccion"><span>Tus desafíos</span><small>contra tus amigos y contra el modelo</small></div>
       <div class="mam-fila"><button type="button" class="mam-boton" data-crear style="margin:0">Crear un desafío</button><button type="button" class="mam-boton secundario" data-unirme style="margin:0">Tengo un código</button></div>
       <div class="mam-aviso" data-aviso></div>
       <ul class="mam-lista" data-lista><li class="mam-vacio">Cargando…</li></ul>`;
     $('[data-crear]').addEventListener('click', pintarCrear);
     $('[data-unirme]').addEventListener('click', pintarUnirme);
-    pintarHoy();
     let mios = [];
     try { mios = (await CU().rpc('mis_desafios')) || []; } catch (e) { aviso(e.message); }
     const ul = $('[data-lista]'); if (!ul) return;
-    if (!mios.length) { ul.innerHTML = `<li class="mam-vacio">Todavía no hay desafíos. Crea uno y mándale el link a un amigo.</li>${comoFuncionaHTML()}`; return; }
+    if (!mios.length) {
+      ul.innerHTML = `<li class="mam-vacio">Todavía no hay desafíos. Crea uno y mándale el link a un amigo.</li>${comoFuncionaHTML()}`;
+      // el abierto para todos vive en Hoy: si hay uno, el que todavía no juega ninguno lo encuentra desde acá
+      traerOficial().then((d) => { const li = d && vista.que === 'lista' && raizEl.querySelector('[data-lista] .mam-vacio'); if (!li || li.querySelector('[data-ir-hoy]')) return;
+        li.insertAdjacentHTML('beforeend', `<br><button type="button" class="mam-boton secundario chico" data-ir-hoy>Ver el desafío abierto para todos</button>`);
+        li.querySelector('[data-ir-hoy]').addEventListener('click', () => ctx.ir('hoy')); });
+      return;
+    }
     ul.innerHTML = mios.map((d) => `<li><button type="button" class="mam-desafio-item" data-abrir="${esc(d.codigo)}">
       <b>${esc(d.nombre)}</b><span class="puesto">${d.estado === 'abierto' ? '' : d.estado === 'terminado' && d.puesto === 1 ? 'ganaste' : (d.puesto || '') + 'º'}</span>
       <small>${d.jugadores} ${d.jugadores === 1 ? 'jugador' : 'jugadores'} · ${d.partidos} ${d.partidos === 1 ? 'partido' : 'partidos'} · <span class="mam-estado ${esc(d.estado.replace(' ', '-'))}">${esc(d.estado)}</span>${d.proximo ? ' · próximo ' + esc(diaTexto(diaDe(Date.parse(d.proximo)))) + ' ' + esc(horaDe(Date.parse(d.proximo))) : ''}</small></button></li>`).join('');
@@ -88,10 +95,15 @@
     actualizarGlobo(mios);
   }
 
-  // ── HOY (17/10): lo primero que se ve al abrir la app ──
-  // 1. El desafío de la semana: lo arma Mano a mano (ajuste 'desafio_oficial'), cualquiera se suma con un toque.
-  // 2. El modelo, hoy: cinco partidos con la elección del modelo y su número, gratis. Cambian cada día. El resto, con un plan.
-  const HOY_HTML = `<div data-oficial></div><div data-destacados><div class="mam-tarjeta mam-destacados"><b>El modelo, hoy</b><p class="mam-nota" style="margin:6px 0 0">Mirando los partidos…</p></div></div>`;
+  // ── HOY (17/10; pestaña propia desde el 2/12): lo primero que se ve al abrir la app ──
+  // 1. El modelo, hoy: cinco partidos con la elección del modelo y su número, gratis. Cambian cada día. El resto, con un plan.
+  // 2. El desafío abierto para todos: lo arma Mano a mano (ajuste 'desafio_oficial'), cualquiera se suma con un toque.
+  // Desafíos queda para los de cada uno. Si no hay ni partidos con número ni desafío abierto, se dice y se manda a Partidos.
+  const fechaLarga = () => { try { return new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); } catch (e) { return ''; } };
+  const HOY_HTML = `<div class="mam-hoy-cab"><h1>Hoy</h1><small data-hoy-fecha></small></div>
+    <div data-destacados><div class="mam-tarjeta mam-destacados"><div class="mam-fila"><b class="crece">El modelo, hoy</b></div><p class="mam-nota" style="margin:0">Mirando los partidos…</p></div></div>
+    <div data-oficial></div>
+    <div data-nada hidden><div class="mam-tarjeta"><b>Hoy no hay partidos con número</b><p class="mam-nota" style="margin:0">Los próximos están en Partidos, cada uno con su simulación.</p><button type="button" class="mam-boton secundario" data-ir-partidos style="margin-top:2px">Ver los partidos</button></div></div>`;
   const PLAN_NOMBRE = { futbol: 'Fútbol', tenis: 'Tenis', nba: 'NBA' };
   function vaCon(p) {
     const e = p.m.eleccion; const nombre = p.opciones === 3 ? (e === 1 ? p.local : e === 2 ? 'el empate' : p.visita) : (e === 1 ? p.local : p.visita);
@@ -130,18 +142,35 @@
       <button type="button" class="mam-boton" data-oficial-jugar>${boton}</button></div>`;
   }
   let hoyVuelta = 0;
-  async function pintarHoy() {
+  // la entrada de la pestaña Hoy. Si ya estaba pintada, se refresca en el lugar (sin volver a "Mirando los partidos…").
+  function pintarHoy(contexto) {
+    ctx = contexto; hoyEl = document.getElementById('mam-hoy'); if (!hoyEl) return;
+    // el desafío que se abrió desde Hoy se cierra al volver: Desafíos vuelve a mostrar la lista
+    if (vista.que === 'desafio' && desdeHoy && desdeHoy === vista.codigo) vista = { que: 'lista' };
+    desdeHoy = null;
+    if (!hoyEl.querySelector('[data-destacados]')) {
+      hoyEl.innerHTML = HOY_HTML;
+      hoyEl.querySelector('[data-ir-partidos]').addEventListener('click', () => ctx.ir('partidos'));
+    }
+    const f = hoyEl.querySelector('[data-hoy-fecha]'); if (f) f.textContent = fechaLarga();
+    llenarHoy();
+  }
+  async function llenarHoy() {
     const vuelta = ++hoyVuelta;
-    const sigue = () => vuelta === hoyVuelta && vista.que === 'lista' && raizEl && raizEl.querySelector('[data-destacados]');
+    const sigue = () => vuelta === hoyVuelta && hoyEl && !hoyEl.hidden && hoyEl.querySelector('[data-destacados]');
+    const hay = { oficial: null, modelo: null };   // null: todavía no se sabe
+    const nada = () => { const el = sigue() && hoyEl.querySelector('[data-nada]'); if (el) el.hidden = !(hay.oficial === false && hay.modelo === false); };
     traerOficial().then((d) => {
-      const el = sigue() && raizEl.querySelector('[data-oficial]'); if (!el) return;
+      const el = sigue() && hoyEl.querySelector('[data-oficial]'); if (!el) return;
+      hay.oficial = !!d; nada();
       if (!d) { el.innerHTML = ''; return; }
       el.innerHTML = oficialHTML(d);
       pintarRacha();
-      el.querySelector('[data-oficial-jugar]').addEventListener('click', () => abrir(d.codigo));
+      // se juega en Desafíos (ahí queda después, entre los de cada uno); "Hoy" trae de vuelta
+      el.querySelector('[data-oficial-jugar]').addEventListener('click', () => { desdeHoy = d.codigo; if (ctx.abrirDesafio) ctx.abrirDesafio(d.codigo); else ctx.ir('desafios'); });
       const cr = el.querySelector('[data-compartir-resultado]'); if (cr) cr.addEventListener('click', () => imagenResultado(d, el.querySelector('.mam-oficial')));
     });
-    if (!ctx.destacados) return;
+    if (!ctx.destacados) { hay.modelo = false; const el = hoyEl.querySelector('[data-destacados]'); if (el) el.innerHTML = ''; nada(); return; }
     let falta = null, mostrados = -1;
     for (let i = 0; i < 10; i++) {
       let r = null;
@@ -152,12 +181,13 @@
           try { const [pases, cobra] = await Promise.all([CU().misPases(), CU().cobra(), verPrueba()]); falta = ['futbol', 'tenis', 'nba'].filter((dep) => cobra[dep] && !pases[dep]); } catch (e) { falta = ['futbol', 'tenis', 'nba']; }
           if (!sigue()) return;
         }
-        if (r.lista.length || (r.listos && i >= 2)) { pintarDestacados(r, falta); mostrados = r.lista.length; }
+        if (r.lista.length || (r.listos && i >= 2)) { pintarDestacados(r, falta); mostrados = r.lista.length; if (r.lista.length) { hay.modelo = true; nada(); } }
       }
       if (r && ((r.listos && !r.faltan) || r.lista.length >= 5)) break;
       await new Promise((ok) => setTimeout(ok, 1500));
     }
-    if (mostrados < 0) { const el = sigue() && raizEl.querySelector('[data-destacados]'); if (el) el.innerHTML = ''; }
+    if (!sigue()) return;
+    if (mostrados <= 0) { const el = hoyEl.querySelector('[data-destacados]'); if (el) el.innerHTML = ''; hay.modelo = false; nada(); }
   }
   // la prueba gratis de la web (7 días con cuenta): si esta persona puede empezarla, el botón de "El modelo, hoy" lo dice
   let PRUEBA_WEB = 0;
@@ -165,7 +195,7 @@
     try { const n = N(); if (n && n.hayNativo && n.hayNativo()) return; const c = CU(); if (!c.quienSoy() || !c.estadoPrueba) { PRUEBA_WEB = 0; return; } const e = await c.estadoPrueba(); PRUEBA_WEB = e && e.puede ? e.dias : 0; } catch (e) { PRUEBA_WEB = 0; }
   }
   function pintarDestacados(r, falta) {
-    const el = raizEl && raizEl.querySelector('[data-destacados]'); if (!el) return;
+    const el = hoyEl && hoyEl.querySelector('[data-destacados]'); if (!el) return;
     if (!r.lista.length) { el.innerHTML = ''; return; }
     const mostrados = { futbol: 0, tenis: 0, nba: 0 }; for (const p of r.lista) mostrados[p.deporte]++;
     const otros = falta.map((dep) => ({ dep, n: Math.max(0, r.total[dep] - mostrados[dep]) })).filter((x) => x.n > 0);
@@ -353,7 +383,7 @@
     const pendientes = d.partidos.filter((p) => !p.empezo && p.mia == null && !bo.has(clavePartido(p))).length;
     const jugadores = conModelo(d);
     jugadores.sort((a, b) => b.puntos - a.puntos);
-    let html = `<div class="mam-seccion"><span>${esc(d.estado)}</span><button type="button" class="mam-boton secundario chico" data-volver>${invitado ? 'Desafíos' : 'Mis desafíos'}</button></div>`;
+    let html = `<div class="mam-seccion"><span>${esc(d.estado)}</span><button type="button" class="mam-boton secundario chico" data-volver>${desdeHoy === d.codigo ? 'Hoy' : invitado ? 'Desafíos' : 'Mis desafíos'}</button></div>`;
     const tarjetaLink = `<div class="mam-tarjeta">${ganadorHTML(d, jugadores)}
         <div class="mam-fila"><button type="button" class="mam-boton secundario chico crece" data-compartir>Mandar el link</button>${d.estado !== 'abierto' ? '<button type="button" class="mam-boton secundario chico crece" data-imagen>Compartir cómo va</button>' : ''}</div></div>`;
     const porElegir = d.partidos.some((p) => !p.empezo && p.mia == null);
@@ -389,7 +419,7 @@
     if (bo.size) html += `<div class="mam-pegajoso mam-guardar" data-barra-guardar><span class="crece mam-nota" data-guardar-texto>${bo.size} ${bo.size === 1 ? 'elección' : 'elecciones'} sin guardar</span><button type="button" class="mam-boton chico" data-guardar>Guardar</button></div>`;
     raizEl.innerHTML = html;
     if (invitado || d.oficial) pintarRacha();
-    $('[data-volver]').addEventListener('click', pintarLista);
+    $('[data-volver]').addEventListener('click', () => { if (desdeHoy === d.codigo) ctx.ir('hoy'); else pintarLista(); });
     $('[data-compartir]').addEventListener('click', () => compartir(d));
     const im = $('[data-imagen]'); if (im) im.addEventListener('click', () => imagenResultado(d));
     const me = $('[data-mis-elecciones]'); if (me) me.addEventListener('click', () => imagenElecciones(d));
@@ -614,5 +644,5 @@
   async function refrescarGlobo() { try { if (!necesitaApodo()) actualizarGlobo((await CU().rpc('mis_desafios')) || []); } catch (e) {} }
   // cuando llegan marcadores nuevos, el desafío abierto se vuelve a pintar (sin perder el scroll)
   try { raiz.addEventListener('mam-vivo', () => { if (vista.que !== 'desafio' || !raizEl) return; const d = cache[vista.codigo]; if (!d || !ctx.vivo || !d.partidos.some((p) => p.empezo && !p.resultado && ctx.vivo(p.deporte, p.partido))) return; const c = raizEl.closest('.mam-pantalla') || document.scrollingElement; const y = c ? c.scrollTop : 0; pintarDesafio(d); if (c) c.scrollTop = y; }); } catch (e) {}
-  raiz.mamDesafios = { pintar, abrir, pintarLista, pintarCrear, pintarUnirme, refrescarGlobo, imagenElecciones, imagenResultado, _resultado: (d) => { const r = resultado(d, conModelo(d)); return Object.assign(r, { texto: textoResultado(d, r) }); }, _vista: () => vista };
+  raiz.mamDesafios = { pintar, pintarHoy, abrir, pintarLista, pintarCrear, pintarUnirme, refrescarGlobo, imagenElecciones, imagenResultado, _resultado: (d) => { const r = resultado(d, conModelo(d)); return Object.assign(r, { texto: textoResultado(d, r) }); }, _vista: () => vista };
 })(typeof window !== 'undefined' ? window : globalThis);

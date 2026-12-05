@@ -24,7 +24,7 @@
   // ── el estado ──
   let deportes = leer('mam.deportes', null);          // los que sigue (orden de las solapas)
   let deporte = leer('mam.deporte', null);            // el que está mirando
-  let pestana = leer('mam.pestana', 'desafios');   // 17/10: la app abre en Desafíos (el modelo hoy + el desafío de la semana)       // partidos | juga | desafios | cuenta
+  let pestana = 'hoy';   // 2/12: la app abre siempre en Hoy (el modelo hoy + el desafío abierto para todos); un link puede llevar a otra       // hoy | partidos | juga | desafios | cuenta
   const marcos = {};                                   // deporte → { el, cargado, listo }
   let deportePendiente = null;                        // un #futbol / #tenis / #nba (los anuncios del modelo llevan acá)
   const deporteDe = (h) => (/^#(futbol|tenis|nba)\b/.exec(h || '') || [])[1] || null;
@@ -88,7 +88,7 @@
       b.setAttribute('aria-selected', d === deporte ? 'true' : 'false');
     });
     document.documentElement.dataset.deporte = deporte || '';
-    nav.hidden = (pestana === 'desafios' || pestana === 'cuenta');
+    nav.hidden = (pestana === 'hoy' || pestana === 'desafios' || pestana === 'cuenta');
   }
   function pintarBarra() {
     $('mam-barra').querySelectorAll('[data-pestana]').forEach((b) => b.setAttribute('aria-selected', b.dataset.pestana === pestana ? 'true' : 'false'));
@@ -116,10 +116,12 @@
     $('mam-marcos').hidden = !enMarco;
     for (const d of DEPORTES) { const el = $('mam-' + d); if (el) el.hidden = !(enMarco && d === deporte); }
     $('mam-juga').hidden = !juegoPropio;
+    $('mam-hoy').hidden = pestana !== 'hoy';
     $('mam-desafios').hidden = pestana !== 'desafios';
     $('mam-cuenta').hidden = pestana !== 'cuenta';
     if (juegoPropio) pintarJuga();
     if (enMarco) { cargar(deporte); cuandoEsteListo(deporte, () => decirle(deporte, { mam: 'ir', a: pestana })); }
+    if (pestana === 'hoy') D().pintarHoy(contexto(true));
     if (pestana === 'desafios') D().pintar(contexto());
     if (pestana === 'cuenta') pintarCuenta();
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -281,9 +283,10 @@
     } catch (e) {}
   }
   const vivo = (deporte, partido) => (VIVO[deporte] || {})[String(partido)] || null;
-  function contexto() {
-    const codigo = desafioPendiente; desafioPendiente = null;
-    return { partidos, modelo, destacados, vivo, ir: (p, d) => ir(p, d), alCambiarCuenta: () => { recargarTodos(); D().refrescarGlobo(); }, codigo, momento, hito };
+  // sinCodigo: Hoy no abre desafíos, así que no se lleva el código que esté esperando (lo abre Desafíos)
+  function contexto(sinCodigo) {
+    const codigo = sinCodigo ? null : desafioPendiente; if (!sinCodigo) desafioPendiente = null;
+    return { partidos, modelo, destacados, vivo, ir: (p, d) => ir(p, d), abrirDesafio: (c) => abrirDesafio(c), alCambiarCuenta: () => { recargarTodos(); D().refrescarGlobo(); }, codigo, momento, hito };
   }
 
   // ── la cuenta ──
@@ -473,6 +476,7 @@
     const h = location.hash || '';
     const rt = retoDe(h); if (rt) return abrirReto(rt);
     const c = codigoDe(h); if (c) return abrirDesafio(c);
+    if (/^#hoy/.test(h)) { history.replaceState(null, '', location.pathname); ir('hoy', null, true); }
     if (/^#juegos/.test(h)) { history.replaceState(null, '', location.pathname); ir('juga', null, true); }
     if (/^#desafios/.test(h)) { history.replaceState(null, '', location.pathname); ir('desafios', null, true); }
     // la vuelta de Mercado Pago (gracias.html → index.html#cuenta): se vuelve a leer qué tiene la persona
@@ -508,14 +512,19 @@
     if (dhInicio || planesInicio) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
     // el que llega con un desafío (de una historia, un anuncio o un amigo) no pasa por la bienvenida: ve el desafío y elige.
     // 31/10: tampoco el que llega sin link: la pregunta de los deportes frenaba antes de ver el desafío. Sigue los tres
-    // deportes (o el del link, si vino con #futbol / #tenis / #nba primero) y entra a Desafíos, con el oficial arriba de todo.
+    // deportes (o el del link, si vino con #futbol / #tenis / #nba primero) y entra a Hoy (2/12; antes, a Desafíos).
     // Los deportes se cambian desde Cuenta.
     if (!deportes || !deportes.length) { deportes = DEPORTES.slice(); deporte = dhInicio || 'futbol'; guardar('mam.deportes', deportes); guardar('mam.deporte', deporte); }
     if (!deportes || !deportes.length) { deportePendiente = dhInicio; const cd = codigoDe(location.hash); if (cd) desafioPendiente = cd; bienvenida(); return; }
     if (!deporte || !deportes.includes(deporte)) deporte = deportes[0];
     cargarTodos();
     const cd = codigoDe(location.hash), rt = retoDe(location.hash);
-    if (rt) abrirReto(rt); else if (cd) abrirDesafio(cd); else if (dhInicio) irADeporte(dhInicio); else if (planesInicio) ir('cuenta', null, true); else { if (/^#juegos/.test(location.hash)) pestana = 'juga'; mostrar(); }
+    if (rt) abrirReto(rt); else if (cd) abrirDesafio(cd); else if (dhInicio) irADeporte(dhInicio); else if (planesInicio) ir('cuenta', null, true); else {
+      // sin link: Hoy. Con #juegos, #desafios o #cuenta (la vuelta del pago), esa pestaña.
+      const hi = location.hash || ''; const pi = /^#juegos/.test(hi) ? 'juga' : /^#desafios/.test(hi) ? 'desafios' : /^#cuenta/.test(hi) ? 'cuenta' : null;
+      if (pi) { pestana = pi; if (pi !== 'juga') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } }
+      mostrar();
+    }
     D().refrescarGlobo();
     setInterval(() => { if (document.visibilityState === 'visible') D().refrescarGlobo(); }, 5 * 60000);
     traerVivo(); setInterval(() => { if (document.visibilityState === 'visible') traerVivo(); }, 60000);

@@ -56,7 +56,7 @@ a{color:inherit}
 body.mam-cargando .mam-marcos::after{content:"";position:absolute;inset:0;background:var(--papel)}
 
 /* ── la barra de abajo ── */
-.mam-barra{flex:none;display:grid;grid-template-columns:repeat(4,1fr);padding:4px 6px calc(var(--abajo) + 4px);background:var(--blanco);border-top:1px solid var(--linea)}
+.mam-barra{flex:none;display:grid;grid-template-columns:repeat(5,1fr);padding:4px 6px calc(var(--abajo) + 4px);background:var(--blanco);border-top:1px solid var(--linea)}
 .mam-barra button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;padding:6px 0 4px;border:0;background:transparent;color:var(--gris);font-size:11px;font-weight:600;border-radius:12px}
 .mam-barra button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .mam-barra button[aria-selected=true]{color:var(--tinta)}
@@ -214,6 +214,15 @@ button:disabled{opacity:.45;cursor:default}
 .mam-va b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mam-va em{font-style:normal;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
 .mam-destacados .mam-boton{margin-top:0}
+/* Hoy (2/12): la portada. El modelo arriba, con el título grande; el desafío abierto para todos, debajo. */
+.mam-hoy-cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 2px 0}
+.mam-hoy-cab h1{margin:0;font-size:26px;letter-spacing:-.6px;line-height:1.1}
+.mam-hoy-cab small{font-size:12px;color:var(--gris);white-space:nowrap}
+.mam-hoy-cab small::first-letter{text-transform:uppercase}
+#mam-hoy .mam-destacados .mam-fila{flex-wrap:wrap;row-gap:0}
+#mam-hoy .mam-destacados .mam-fila b{font-size:12px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--lima);white-space:nowrap;flex:1 0 auto}
+:root[data-tema="dia"] #mam-hoy .mam-destacados .mam-fila b{color:var(--tenis)}
+#mam-hoy [data-destacados]:empty,#mam-hoy [data-oficial]:empty{display:none}
 
 /* quién gana (18/10) */
 .mam-ganador{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:12px;background:var(--papel);border-left:6px solid var(--gris)}
