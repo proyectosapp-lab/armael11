@@ -9,8 +9,9 @@
 
      · a la tarde, cuando ya están guardados los elegidos de hoy:
        "Los elegidos de hoy · Warriors 75 %, Rockets 74 %, Knicks 71 %. El primero, a las 21:30."
+       (la hora va en la del teléfono de cada uno: ver `cuerpoLocal`)
      · a la mañana, cuando los de ayer ya tienen resultado:
-       "Anoche: 3 de 3 · Van 20 de 26 desde el 12/11. Los de hoy salen a las 17 h."
+       "Anoche: 3 de 3 · Van 20 de 26 desde el 12/11. Los de hoy salen a las 19:00."
 
    CÓMO NO REPITE. Antes de mandar anota el envío en `canal_envio` (un renglón
    por día, tipo y canal 'web'; la tabla no deja dos iguales). Si el renglón ya
@@ -36,6 +37,11 @@ const diaAntes = dia => new Date(Date.parse(dia + "T12:00:00Z") - 864e5).toISOSt
 const elegido = f => +f.eleccion === 1 ? f.local : f.visita;
 const salio = f => f.resultado != null && +f.resultado === +f.eleccion;
 const pct = p => Math.round(+p * 100);
+/* 1/12/2026: los elegidos salen a las 19:00 de Argentina (22:00 UTC, siempre: Argentina no cambia la hora). Y como
+   la gente mira desde varios países, cada aviso lleva dos textos: `cuerpo`, con la hora de Argentina dicha, y
+   `cuerpoLocal`, con la hora como "{h:ISO}" para que el service worker la escriba con el reloj del teléfono. */
+export const PUBLICA_UTC = 22;
+const cuandoPublica = dia => dia + "T" + PUBLICA_UTC + ":00:00Z";
 const soloElegidos = filas => filas.filter(f => f.tipo === "elegido").sort((a, b) => a.orden - b.orden);
 
 /* ─── qué decir ───────────────────────────────────────────────────────────
@@ -47,22 +53,24 @@ export function avisoElegidos(filasHoy, ahora) {
   if (!top.length || !porJugar.length) return null;
   const primero = porJugar.map(f => f.empieza).sort()[0];
   return { titulo: top.length === 1 ? "El elegido de hoy" : "Los elegidos de hoy",
-           cuerpo: top.map(f => elegido(f) + " " + pct(f.p) + " %").join(", ") + ". El primero, a las " + relojAR(primero) + "." };
+           cuerpo: top.map(f => elegido(f) + " " + pct(f.p) + " %").join(", ") + ". El primero, a las " + relojAR(primero) + " de Argentina.",
+           cuerpoLocal: top.map(f => elegido(f) + " " + pct(f.p) + " %").join(", ") + ". El primero, a las {h:" + new Date(primero).toISOString() + "}." };
 }
-export function avisoResultados(filasAyer, todas) {
+export function avisoResultados(filasAyer, todas, hoy = null) {
   const top = soloElegidos(filasAyer);
   if (!top.length || top.some(f => f.resultado == null)) return null;
   const hechos = soloElegidos(todas).filter(f => f.resultado != null);
   const desde = hechos.map(f => f.dia).sort()[0];
   return { titulo: "Anoche: " + top.filter(salio).length + " de " + top.length,
-           cuerpo: "Van " + hechos.filter(salio).length + " de " + hechos.length + " desde el " + fechaCorta(desde) + ". Los de hoy salen a las 17 h." };
+           cuerpo: "Van " + hechos.filter(salio).length + " de " + hechos.length + " desde el " + fechaCorta(desde) + ". Los de hoy salen a las 19 h de Argentina.",
+           cuerpoLocal: hoy ? "Van " + hechos.filter(salio).length + " de " + hechos.length + " desde el " + fechaCorta(desde) + ". Los de hoy salen a las {h:" + cuandoPublica(hoy) + "}." : null };
 }
 
 /* ─── qué toca mandar ahora ─────────────────────────────────────────────── */
 export function pendientes(filas, ahora) {
   const hoy = diaAR(ahora), h = horaAR(ahora), lista = [];
   if (h >= 9 && h < 15) {
-    const ayer = diaAntes(hoy), a = avisoResultados(filas.filter(f => f.dia === ayer), filas);
+    const ayer = diaAntes(hoy), a = avisoResultados(filas.filter(f => f.dia === ayer), filas, hoy);
     if (a) lista.push({ dia: ayer, tipo: "resultados", ...a });
   }
   if (h >= 16 && h < 23) {
@@ -87,7 +95,7 @@ export async function correr({ supabaseUrl, serviceKey, vapid, dominio, ahora = 
     if (!anota.ok) { log("    aviso de " + a.tipo + ": no pude anotar el envío (HTTP " + anota.status + "), no mando"); continue; }
     const s = await fetchFn(supabaseUrl + "/rest/v1/aviso_tema?tema=eq.elegidos&select=endpoint,claves", { headers: cab });
     const lista = s.ok ? await s.json() : [];
-    const texto = JSON.stringify({ titulo: a.titulo, cuerpo: a.cuerpo, url: (dominio || "") + "/elegidos.html?c=aviso", icono: "/mano-a-mano-192.png", tag: "elegidos" });
+    const texto = JSON.stringify({ titulo: a.titulo, cuerpo: a.cuerpo, ...(a.cuerpoLocal ? { cuerpoLocal: a.cuerpoLocal } : {}), url: (dominio || "") + "/elegidos.html?c=aviso", icono: "/mano-a-mano-192.png", tag: "elegidos" });
     let llegaron = 0, bajas = 0;
     for (const sus of lista) {
       try {

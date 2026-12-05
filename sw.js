@@ -33,7 +33,7 @@
    emergencia que dejamos escrita para exactamente eso.
    v3: entran los avisos (push). Subirlo hace que los teléfonos tomen el
    service worker nuevo enseguida, sin esperar a que cierren la app. */
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = "armael11-" + VERSION;
 
 /* Nada se precarga a propósito. Precargar una lista de archivos obliga a
@@ -125,8 +125,16 @@ self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { cuerpo: e.data ? e.data.text() : "" }; }
   const titulo = d.titulo || "Armá el 11";
+  /* 1/12/2026: las horas del aviso, en la hora del teléfono. El que manda no sabe en qué país está cada uno, así que
+     manda la hora como "{h:2026-12-02T00:30:00Z}" en `cuerpoLocal` y acá se escribe con el reloj de este teléfono.
+     `cuerpo` sigue viniendo, con la hora de Argentina dicha, para un service worker viejo que no conozca esto. */
+  const enHoraLocal = t => String(t).replace(/\{h:([^}]+)\}/g, (_, iso) => {
+    try { const h = new Intl.DateTimeFormat("es", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)); return /^\d/.test(h) ? h : ""; } catch (x) { return ""; }
+  });
+  let cuerpo = d.cuerpo || "Salió el once del DT.";
+  if (d.cuerpoLocal) { const c = enHoraLocal(d.cuerpoLocal); if (c && !/\{h:/.test(c) && !/a las \./.test(c)) cuerpo = c; }
   e.waitUntil(self.registration.showNotification(titulo, {
-    body: d.cuerpo || "Salió el once del DT.",
+    body: cuerpo,
     /* 25/11: los avisos de los elegidos traen su ícono y su etiqueta; los del once del DT, como siempre */
     icon: d.icono || "/sitio-icono-192.png",
     badge: d.icono || "/sitio-icono-192.png",

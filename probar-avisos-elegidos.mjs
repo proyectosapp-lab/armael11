@@ -3,6 +3,7 @@
 import { avisoElegidos, avisoResultados, pendientes, correr } from "./avisos-elegidos.mjs";
 import { nuevasClavesVapid } from "./avisos.mjs";
 import { createECDH, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 const casos = []; const caso = (n, ok, d = "") => casos.push([n, ok, d]);
 const F = (dia, tipo, l, v, el, p, orden, emp, res) => ({ dia, tipo, local: l, visita: v, eleccion: el, p, orden, empieza: emp, resultado: res });
@@ -12,12 +13,13 @@ const T = iso => Date.parse(iso);
 
 /* 1. qué se dice */
 { const a = avisoElegidos(HOY, T("2026-11-25T20:05:00Z"));
-  caso("los elegidos: título, los tres con su número y la hora argentina del primero", a && a.titulo === "Los elegidos de hoy" && a.cuerpo === "Warriors 75 %, Rockets 74 %, Knicks 71 %. El primero, a las 21:30.", a && a.cuerpo);
+  caso("los elegidos: título, los tres con su número y la hora argentina del primero", a && a.titulo === "Los elegidos de hoy" && a.cuerpo === "Warriors 75 %, Rockets 74 %, Knicks 71 %. El primero, a las 21:30 de Argentina.", a && a.cuerpo);
+  caso("y el mismo texto con la hora para que la escriba cada teléfono", a && a.cuerpoLocal === "Warriors 75 %, Rockets 74 %, Knicks 71 %. El primero, a las {h:2026-11-26T00:30:00.000Z}.", a && a.cuerpoLocal);
   caso("la sorpresa no va en el aviso", a && !/Hornets/.test(a.cuerpo));
   caso("con todos empezados no se avisa", avisoElegidos(HOY, T("2026-11-26T03:30:00Z")) === null);
-  caso("con uno empezado, la hora es la del primero que falta", (avisoElegidos(HOY, T("2026-11-26T00:45:00Z")) || {}).cuerpo.endsWith("El primero, a las 22:30."));
+  caso("con uno empezado, la hora es la del primero que falta", (avisoElegidos(HOY, T("2026-11-26T00:45:00Z")) || {}).cuerpo.endsWith("El primero, a las 22:30 de Argentina."));
   const r = avisoResultados(AYER, AYER.concat(HOY));
-  caso("el resultado: cuántos salieron y el historial, sin la sorpresa", r && r.titulo === "Anoche: 2 de 3" && r.cuerpo === "Van 2 de 3 desde el 24/11. Los de hoy salen a las 17 h.", r && r.titulo + " · " + r.cuerpo);
+  caso("el resultado: cuántos salieron y el historial, sin la sorpresa", r && r.titulo === "Anoche: 2 de 3" && r.cuerpo === "Van 2 de 3 desde el 24/11. Los de hoy salen a las 19 h de Argentina.", r && r.titulo + " · " + r.cuerpo);
   caso("sin terminar no hay resultado", avisoResultados(HOY, HOY) === null);
   const todo = JSON.stringify([a, r]);
   caso("sin palabras prohibidas", !/apuesta|cuota|pick|fija|value|acert|ganá|prode|quiniela|premio|plata/i.test(todo)); }
@@ -54,6 +56,27 @@ const T = iso => Date.parse(iso);
   caso("en la ronda siguiente no repite", h.length === 0 && !R.log.some(x => x.startsWith("PUSH")));
   R = armar(); h = await correr({ supabaseUrl: "https://x.supabase.co", serviceKey: "k", vapid, ahora: T("2026-11-25T06:00:00Z"), fetchFn: R.fetchFn });
   caso("de madrugada no anota ni manda nada", h.length === 0 && R.log.length === 1); }
+
+/* 4. las 19 h, y la hora en el reloj de cada teléfono (1/12/2026) */
+{ const r = avisoResultados(AYER, AYER.concat(HOY), "2026-11-25");
+  caso("el resultado lleva la hora de publicación para que la escriba cada teléfono: 19:00 de Argentina son las 22:00 UTC", r && r.cuerpoLocal === "Van 2 de 3 desde el 24/11. Los de hoy salen a las {h:2026-11-25T22:00:00Z}.", r && r.cuerpoLocal);
+  const p = pendientes(AYER.concat(HOY), T("2026-11-25T13:40:00Z"));
+  caso("a la mañana, el aviso pendiente trae los dos textos", p.length === 1 && p[0].tipo === "resultados" && /19 h de Argentina/.test(p[0].cuerpo) && /\{h:2026-11-25T22:00:00Z\}/.test(p[0].cuerpoLocal));
+  caso("a las 19:05 (hora argentina) tocan los elegidos", pendientes(AYER.concat(HOY), T("2026-11-25T22:05:00Z")).map(x => x.tipo).join() === "elegidos");
+  /* el service worker de verdad, con un teléfono en cada país */
+  const fuente = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
+  const mostrar = (datos, zona) => { process.env.TZ = zona; const oyentes = {}; let visto = null;
+    const yo = { addEventListener: (n, f) => { oyentes[n] = f; }, registration: { showNotification: (t, o) => { visto = { titulo: t, ...o }; return Promise.resolve(); } }, skipWaiting() {}, clients: { claim() {}, matchAll: async () => [], openWindow() {} }, location: { origin: "https://armael11.com" } };
+    new Function("self", "caches", "fetch", "clients", fuente)(yo, {}, () => {}, yo.clients);
+    oyentes.push({ data: { json: () => datos, text: () => "" }, waitUntil() {} }); return visto; };
+  const a = avisoElegidos(HOY, T("2026-11-25T22:05:00Z")), carga = { titulo: a.titulo, cuerpo: a.cuerpo, cuerpoLocal: a.cuerpoLocal, tag: "elegidos" };
+  caso("el teléfono de Argentina lee 21:30", mostrar(carga, "America/Argentina/Buenos_Aires").body === "Warriors 75 %, Rockets 74 %, Knicks 71 %. El primero, a las 21:30.", mostrar(carga, "America/Argentina/Buenos_Aires").body);
+  caso("el de México lee 18:30", mostrar(carga, "America/Mexico_City").body.endsWith("El primero, a las 18:30."), mostrar(carga, "America/Mexico_City").body);
+  caso("el de España lee 01:30", mostrar(carga, "Europe/Madrid").body.endsWith("El primero, a las 01:30."), mostrar(carga, "Europe/Madrid").body);
+  caso("y el resultado en México dice que los de hoy salen a las 16:00", mostrar({ titulo: r.titulo, cuerpo: r.cuerpo, cuerpoLocal: r.cuerpoLocal }, "America/Mexico_City").body === "Van 2 de 3 desde el 24/11. Los de hoy salen a las 16:00.", mostrar({ titulo: r.titulo, cuerpo: r.cuerpo, cuerpoLocal: r.cuerpoLocal }, "America/Mexico_City").body);
+  caso("un aviso sin la hora local (el del once del DT) se muestra como siempre", mostrar({ titulo: "Salió el once de Talleres", cuerpo: "El DT puso 4-2-3-1." }, "America/Mexico_City").body === "El DT puso 4-2-3-1." && mostrar({}, "UTC").body === "Salió el once del DT.");
+  caso("si la hora viene rota, cae en el texto con la hora de Argentina", mostrar({ titulo: "x", cuerpo: "El primero, a las 21:30 de Argentina.", cuerpoLocal: "El primero, a las {h:no-es-una-fecha}." }, "UTC").body === "El primero, a las 21:30 de Argentina.");
+  process.env.TZ = "UTC"; }
 
 let mal = 0; for (const [n, ok, d] of casos) { console.log((ok ? "  ✓ " : "  ✗ ") + n + (ok || !d ? "" : "  → " + d)); if (!ok) mal++; }
 console.log(mal ? "\naviso de los elegidos: " + mal + " fallaron" : "\naviso de los elegidos: " + casos.length + " pruebas, todo bien"); process.exit(mal ? 1 : 0);

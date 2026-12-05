@@ -15,9 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Poppins:wght@700&display=swap" rel="stylesheet">
 <!-- LOS ELEGIDOS, versión 3 (25/11/2026). La página pública de lo que elige el modelo cada día (tabla `elegido`, que
-     llena la función canal-diario a las 17 h) y cómo salió. Sobre la del 20/11:
+     llena la función canal-diario a las 19 h de Argentina) y cómo salió. Sobre la del 20/11:
      (1) PARA VOLVER: "Activar avisos". El teléfono se suscribe (aviso web, el mismo service worker del sitio) y recibe
-         los elegidos a las 17 h y el resultado a la mañana. La suscripción va a `aviso_tema` (tema 'elegidos'); los
+         los elegidos a las 19 h y el resultado a la mañana. La suscripción va a `aviso_tema` (tema 'elegidos'); los
          manda avisos-elegidos.mjs en cada ronda de publicar.mjs.
      (2) LA FICHA: cada elegido de hoy se abre y muestra lo que rodea al partido —descanso, bajas, qué dice la tabla—.
          Sale del archivo público de la NBA del día. Es contexto: no cómo calcula el modelo.
@@ -200,7 +200,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
 <svg class="cancha" viewBox="0 0 230 170" aria-hidden="true"><path d="M40 0v70a75 75 0 00150 0V0"/><path d="M85 0v62h60V0"/><circle cx="115" cy="62" r="24"/><path d="M0 0v20a115 150 0 00230 0V0"/></svg>
 <div class="sobre"><i></i><span data-sobre>NBA</span></div>
 <h1>Los elegidos de hoy</h1>
-<p class="bajada">Los partidos de la noche donde el modelo tiene más confianza. Se publican a las 17 h, antes de que empiecen, y no se tocan.</p>
+<p class="bajada">Los partidos de la noche donde el modelo tiene más confianza. Se publican a las <span data-pub>19 h</span>, antes de que empiecen, y no se tocan.</p>
 
 <div class="cifras" data-cifras>
   <div><b class="n" data-c-historial>–</b><span data-c-historial-r>historial</span></div>
@@ -210,7 +210,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
 
 <div class="aviso" data-aviso hidden>
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0112 0c0 6 2.5 7 2.5 7h-17S6 15 6 9zM10 20a2 2 0 004 0"/></svg>
-  <p aria-live="polite"><b data-aviso-titulo>Recíbelos a las 17 h</b><span data-aviso-texto>Y a la mañana, cómo salieron.</span></p>
+  <p aria-live="polite"><b data-aviso-titulo>Recíbelos a las 19 h</b><span data-aviso-texto>Y a la mañana, cómo salieron.</span></p>
   <button type="button" class="chico" data-aviso-activar>Activar avisos</button>
   <button type="button" class="llave" data-aviso-quitar role="switch" aria-checked="true" aria-label="Avisos de los elegidos" hidden><i></i></button>
 </div>
@@ -272,7 +272,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
 <a class="btn sec" href="/app/" data-app="web">Abrir en el navegador, sin instalar</a>
 
 <footer>
-  <p><b>Cómo se arma.</b> A las 17 h (hora de Argentina) se guardan hasta tres partidos de la noche donde el modelo da 65 % o más y, a veces, una sorpresa: un partido donde elige al que la tabla de posiciones no da como favorito. Se guardan antes de que empiecen y no se cambian. Al día siguiente se cuenta cómo salió cada uno.</p>
+  <p><b>Cómo se arma.</b> A las 19 h de Argentina se guardan hasta tres partidos de la noche donde el modelo da 65 % o más y, a veces, una sorpresa: un partido donde elige al que la tabla de posiciones no da como favorito. Se guardan antes de que empiecen y no se cambian. Al día siguiente se cuenta cómo salió cada uno. Los horarios de esta página están en la hora de tu teléfono.</p>
   <p>Mano a mano es una app independiente, sin relación con ligas, clubes ni jugadores. El modelo estima probabilidades: no asegura resultados. Para mayores de 18.</p>
   <p><a href="/privacidad.html">Privacidad</a> · <a href="/terminos.html">Términos</a></p>
 </footer>
@@ -297,6 +297,18 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
   var AR = 'America/Argentina/Buenos_Aires';
   var diaAR = function (ms) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: AR, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms)); } catch (e) { return new Date(ms - 3 * 36e5).toISOString().slice(0, 10); } };
   var horaAR = function (iso) { try { return new Intl.DateTimeFormat('es-AR', { timeZone: AR, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); } catch (e) { return ''; } };
+  /* 1/12/2026 · LAS HORAS, EN LA HORA DEL QUE MIRA. Hasta hoy todo salía en hora de Argentina, y a quien entra desde
+     México o España le quedaba todo corrido tres o cuatro horas. Ahora cada hora que se muestra (cuándo empieza un
+     partido, cuándo salen los elegidos) va en la hora del teléfono. Lo que NO cambia es la cuenta de los días: los
+     elegidos se guardan por día de Argentina, y "hoy" sigue siendo el día de allá.
+     Los elegidos salen a las 19:00 de Argentina, que es siempre las 22:00 UTC (Argentina no cambia la hora). */
+  var PUB_UTC = 22;
+  var hora = function (iso) { try { return new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); } catch (e) { return horaAR(iso); } };
+  var pubHoy = function () { return Date.parse(diaAR(ahora()) + 'T' + PUB_UTC + ':00:00Z'); };
+  var horaPub = function () { var h = hora(pubHoy()), m = /^(\d{1,2})\D(\d{2})/.exec(h); return !m ? '19 h' : m[2] === '00' ? (+m[1]) + ' h' : (+m[1]) + ':' + m[2] + ' h'; };
+  var enHoraAR = (function () { try { return hora(pubHoy()) === horaAR(pubHoy()); } catch (e) { return true; } })();
+  var HP = horaPub();
+  $$('[data-pub]').forEach(function (e) { e.textContent = HP + (enHoraAR ? '' : ' (tu hora)'); });
   var horaDelDia = function () { try { return +new Intl.DateTimeFormat('en-GB', { timeZone: AR, hour: 'numeric', hour12: false }).format(new Date(ahora())); } catch (e) { return 12; } };
   var fechaDe = function (dia, conDia) { try { return new Intl.DateTimeFormat('es', { timeZone: 'UTC', weekday: conDia ? 'long' : undefined, day: 'numeric', month: 'numeric' }).format(new Date(dia + 'T12:00:00Z')).replace(',', ''); } catch (e) { return dia; } };
   var fechaLarga = function (dia) { try { return new Intl.DateTimeFormat('es', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(dia + 'T12:00:00Z')).replace(',', ''); } catch (e) { return dia; } };
@@ -371,10 +383,10 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
     var b64 = function (s) { var p = (s + '===='.slice(0, (4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'), r = atob(p), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; };
     function pintar(estado) {
       caja.hidden = false; activar.disabled = false;
-      if (estado === 'activo') { titulo.textContent = 'Avisos activados'; texto.textContent = 'A las 17 h y a la mañana.'; activar.hidden = true; quitar.hidden = false; }
+      if (estado === 'activo') { titulo.textContent = 'Avisos activados'; texto.textContent = 'A las ' + HP + ' y a la mañana.'; activar.hidden = true; quitar.hidden = false; }
       else if (estado === 'bloqueado') { titulo.textContent = 'Los avisos están bloqueados'; texto.textContent = 'Se habilitan en los permisos del navegador para este sitio.'; activar.hidden = true; quitar.hidden = true; }
       else if (estado === 'iphone') { titulo.textContent = 'Avisos en iPhone'; texto.textContent = 'Agrega esta página a la pantalla de inicio y actívalos desde ahí.'; activar.hidden = true; quitar.hidden = true; }
-      else { titulo.textContent = 'Recíbelos a las 17 h'; texto.textContent = estado === 'fallo' ? 'No se pudo activar. Prueba de nuevo.' : 'Y a la mañana, cómo salieron.'; activar.hidden = false; quitar.hidden = true; }
+      else { titulo.textContent = 'Recíbelos a las ' + HP; texto.textContent = estado === 'fallo' ? 'No se pudo activar. Prueba de nuevo.' : 'Y a la mañana, cómo salieron.'; activar.hidden = false; quitar.hidden = true; }
     }
     if (!puede) { if (/iPhone|iPad|iPod/.test(navigator.userAgent || '')) pintar('iphone'); return; }
     if (Notification.permission === 'denied') { pintar('bloqueado'); return; }
@@ -408,7 +420,15 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
     var n = l.slice(0, 4).map(function (j) { return esc(j.n); });
     return esc(nombre) + ': ' + (l.length > 4 ? n.join(', ') + ' y ' + (l.length - 4) + ' más' : n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] : n[0]);
   }
+  /* 1/12/2026: las figuras en duda (el parte las da "Questionable": la mitad de las veces no juegan) y el equipo que
+     todavía no entregó su parte. Antes no se veía ninguna de las dos cosas. */
+  function dudas(nombre, e) {
+    var l = ((e && e.jugadores) || []).filter(function (j) { return j && j.estado === 'Questionable' && !j.ausente && +j.min >= 15; }).sort(function (a, b) { return b.min - a.min; });
+    if (!l.length) return '';
+    return esc(nombre) + ': ' + l.slice(0, 3).map(function (j) { return esc(j.n) + ' (<span class="n">' + Math.round(+j.min) + '</span> min)'; }).join(', ') + (l.length > 3 ? ' y ' + (l.length - 3) + ' más' : '');
+  }
   function bajas(e) {
+    if (e && e.sinInformar === true) return 'todavía no entregó su parte de lesionados';
     var l = ((e && e.jugadores) || []).filter(function (j) { return j && j.ausente && +j.min >= 15; }).sort(function (a, b) { return b.min - a.min; });
     if (!l.length) return largas(e).length ? 'sin bajas nuevas' : 'sin bajas de peso';
     return 'sin ' + l.slice(0, 2).map(function (j) { return esc(j.n) + ' (<span class="n">' + Math.round(+j.min) + '</span> min)'; }).join(' ni ') + (l.length > 2 ? ' y ' + (l.length - 2) + ' más' : '');
@@ -421,6 +441,8 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
     filas += '<dt>Bajas</dt><dd>' + esc(elegido(f)) + ' ' + bajas(mio) + '. ' + esc(rival(f)) + ' ' + bajas(otro) + '.</dd>';
     var lejos = [haceTiempo(elegido(f), mio), haceTiempo(rival(f), otro)].filter(Boolean);
     if (lejos.length) filas += '<dt>Bajas largas</dt><dd>' + lejos.join(' · ') + '</dd>';
+    var duda = [dudas(elegido(f), mio), dudas(rival(f), otro)].filter(Boolean);
+    if (duda.length) filas += '<dt>En duda</dt><dd>' + duda.join(' · ') + '</dd>';
     if (f.p_tabla != null) filas += '<dt>Por la tabla</dt><dd><span class="n">' + pct(f.p_tabla) + ' %</span> · el modelo dice <span class="n">' + pct(f.p) + ' %</span></dd>';
     if (f.margen != null) filas += '<dt>Margen</dt><dd>el modelo espera <span class="n">+' + Math.round(+f.margen) + '</span> puntos</dd>';
     return '<div class="ficha" id="' + id + '" hidden><dl>' + filas + '</dl><a href="/app/#nba" data-app="ficha">Ver el partido en la app<svg class="flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a></div>';
@@ -432,10 +454,10 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
   var nFila = 0;
   function filaHTML(f, conFicha) {
     var empezo = Date.parse(f.empieza) <= ahora(), fin = f.resultado != null, ok = salio(f), s = f.tipo === 'sorpresa', t = tramo(f);
-    var izq = fin ? '<span class="sello">' + (ok ? CHECK : CRUZ) + '</span>' : empezo ? '<span class="vivo">vivo</span>' : '<span class="hora n">' + horaAR(f.empieza) + '</span>';
+    var izq = fin ? '<span class="sello">' + (ok ? CHECK : CRUZ) + '</span>' : empezo ? '<span class="vivo">vivo</span>' : '<span class="hora n">' + hora(f.empieza) + '</span>';
     var abajo = 'ante ' + esc(rival(f)) + (fin ? ' · ' + (ok ? 'salió ' : 'no salió ') + '<span class="n">' + esc(marcador(f)) + '</span>' : empezo ? ' · se está jugando' : (f.margen != null ? ' · margen <span class="n">+' + Math.round(+f.margen) + '</span>' : ''));
     var frase = (s ? 'La sorpresa: ' : '') + elegido(f) + ' ante ' + rival(f) + ', ' + pct(f.p) + ' por ciento de confianza' + (s ? '' : ' (' + t[1] + ')') + '. ' +
-      (fin ? (ok ? 'Salió' : 'No salió') + ', ' + marcador(f).replace('–', ' a ') + '.' : empezo ? 'Se está jugando.' : 'Empieza a las ' + horaAR(f.empieza) + '.');
+      (fin ? (ok ? 'Salió' : 'No salió') + ', ' + marcador(f).replace('–', ' a ') + '.' : empezo ? 'Se está jugando.' : 'Empieza a las ' + hora(f.empieza) + '.');
     var id = 'ficha-' + (++nFila), ficha = conFicha && !fin ? fichaHTML(f, id) : '';
     var adentro = '<span class="sr">' + esc(frase) + (ficha ? ' Ver el detalle.' : '') + '</span><span aria-hidden="true">' + izq + '</span>' +
       '<span class="quien" aria-hidden="true"><b>' + esc(elegido(f)) + (fin ? '' : ' <span class="tramo">' + t[1] + '</span>') + '</b><small>' + abajo + '</small></span>' +
@@ -459,13 +481,14 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
     var top = filas.filter(function (f) { return f.tipo === 'elegido'; }), s = filas.filter(function (f) { return f.tipo === 'sorpresa'; })[0];
     $('[data-sobre]').textContent = 'NBA · ' + fechaLarga(hoy);
     if (!top.length) {
-      var temprano = horaDelDia() < 18;
-      $('[data-hoy-estado]').textContent = temprano ? 'a las 17 h' : '';
-      caja.innerHTML = '<div class="vacio">' + (temprano ? '<b>Los de hoy salen a las 17 h</b>Hora de Argentina, antes de que empiecen los partidos.' : '<b>Hoy el modelo no elige</b>Ningún partido de esta noche llega a 65 % de confianza.') + '</div>';
+      /* hasta 45 minutos después de la hora: si el parte de la tarde llega justo, se publica unos minutos más tarde */
+      var temprano = ahora() < pubHoy() + 45 * 6e4;
+      $('[data-hoy-estado]').textContent = temprano ? 'a las ' + HP : '';
+      caja.innerHTML = '<div class="vacio">' + (temprano ? '<b>Los de hoy salen a las ' + HP + '</b>' + (enHoraAR ? 'Hora de Argentina, antes de que empiecen los partidos.' : 'En tu hora (las 19 h de Argentina), antes de que empiecen los partidos.') : '<b>Hoy el modelo no elige</b>Ningún partido de esta noche llega a 65 % de confianza.') + '</div>';
       return;
     }
     var todos = top.concat(s ? [s] : []), fin = todos.every(function (f) { return f.resultado != null; }), enJuego = todos.some(function (f) { return Date.parse(f.empieza) <= ahora(); });
-    $('[data-hoy-estado]').textContent = fin ? top.filter(salio).length + ' de ' + top.length : enJuego ? 'en juego' : 'publicados a las 17 h';
+    $('[data-hoy-estado]').textContent = fin ? top.filter(salio).length + ' de ' + top.length : enJuego ? 'en juego' : 'publicados a las ' + HP;
     var html = '<ul class="filas">' + todos.map(function (f) { return filaHTML(f, true); }).join('') + '</ul>';
     if (top.length >= 2 && !fin) html += '<div class="pie-panel"><span>' + (top.length === 2 ? 'Los dos' : 'Los ' + ['', '', '', 'tres', 'cuatro', 'cinco'][top.length]) + ' juntos</span><b class="n">' + pct(top.reduce(function (a, f) { return a * +f.p; }, 1)) + ' %</b></div>';
     caja.innerHTML = html; $$('[data-hoy] [data-app]').forEach(enganchar);
@@ -534,7 +557,7 @@ footer p{margin:0 0 10px}footer a{color:var(--gris)}footer b{color:var(--gris);f
     $('[data-resto-titulo]').textContent = !elegidosHoy.length ? (n === 1 ? 'Esta noche hay 1 partido' : 'Esta noche hay ' + n + ' partidos') : n === 1 ? 'Hay 1 partido más esta noche' : 'Hay ' + n + ' partidos más esta noche';
     $('[data-resto-boton]').textContent = n === 1 ? 'Ver su número en la app' : 'Ver el número de los ' + n + ' en la app';
     $('[data-resto-lista]').innerHTML = l.slice(0, 8).map(function (p) {
-      var h = horaAR(new Date(p.empieza).toISOString());
+      var h = hora(new Date(p.empieza).toISOString());
       return '<li class="fila cerrada"><div class="cab"><span class="sr">' + esc(p.local + ' contra ' + p.visita + ', a las ' + h + '. El número está en la app.') + '</span><span class="hora n" aria-hidden="true">' + h + '</span><span class="quien" aria-hidden="true"><b>' + esc(p.local) + ' – ' + esc(p.visita) + '</b></span><span class="tapado" aria-hidden="true"><i>00 %</i>' + CANDADO + '</span></div></li>';
     }).join('');
     $('[data-resto]').hidden = false; $('[data-sin-resto]').hidden = true;
