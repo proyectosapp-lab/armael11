@@ -288,6 +288,12 @@ if (!hayKey) {
   }
   paso("Bajar las ligas para simular", "ligas-api.mjs",
        { sello: "ligas", produce: [dat("ligas.js")] });
+  /* 8/12/2026 · El número de fútbol de los próximos partidos, para el desafío
+     abierto para todos. Se calcula con el mismo motor de la app sobre los
+     archivos de liga recién bajados y va a Supabase, no al sitio. No es un
+     paso: nunca corta la publicación, y si falta el archivo se sigue. */
+  if (existsSync(aca("./modelo-futbol.mjs")))
+    spawnSync(process.execPath, [aca("./modelo-futbol.mjs").pathname], { stdio: "inherit", env: process.env });
   paso("Rehacer la tabla y los números", "stats-api.mjs",
        { sello: "tabla", produce: [new URL("./stats-liga.json", import.meta.url)] });
   /* No es obligatorio: si la fecha no se puede armar, el resto del sitio
