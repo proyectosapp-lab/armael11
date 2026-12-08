@@ -1,8 +1,8 @@
 /* PRUEBA DEL AVISO DE LOS ELEGIDOS · node probar-avisos-elegidos.mjs
    No manda nada a nadie: la red es de mentira. Mira qué se dice, cuándo se calla y que no se repita. */
-import { avisoElegidos, avisoResultados, pendientes, correr } from "./avisos-elegidos.mjs";
+import { avisoElegidos, avisoResultados, pendientes, correr, entregarClave, publicaDe } from "./avisos-elegidos.mjs";
 import { nuevasClavesVapid } from "./avisos.mjs";
-import { createECDH, randomBytes } from "node:crypto";
+import { createECDH, createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const casos = []; const caso = (n, ok, d = "") => casos.push([n, ok, d]);
@@ -77,6 +77,35 @@ const T = iso => Date.parse(iso);
   caso("un aviso sin la hora local (el del once del DT) se muestra como siempre", mostrar({ titulo: "Salió el once de Talleres", cuerpo: "El DT puso 4-2-3-1." }, "America/Mexico_City").body === "El DT puso 4-2-3-1." && mostrar({}, "UTC").body === "Salió el once del DT.");
   caso("si la hora viene rota, cae en el texto con la hora de Argentina", mostrar({ titulo: "x", cuerpo: "El primero, a las 21:30 de Argentina.", cuerpoLocal: "El primero, a las {h:no-es-una-fecha}." }, "UTC").body === "El primero, a las 21:30 de Argentina.");
   process.env.TZ = "UTC"; }
+
+/* 8. la clave privada se entrega a Supabase: solo si corresponde a la pública del sitio, una sola vez, y sin escribirla */
+{ const k = nuevasClavesVapid(), otra = nuevasClavesVapid(); const huella = createHash("sha256").update(k.privada).digest("hex");
+  const red = (guardada, { fallaHuella = 0, fallaGuardar = 0 } = {}) => { const pedidos = []; const f = async (u, o = {}) => { pedidos.push({ u: String(u), cuerpo: o.body, auth: (o.headers || {}).Authorization });
+      if (/rpc\/huella_clave_avisos/.test(u)) return fallaHuella ? { ok: false, status: fallaHuella, json: async () => ({}) } : { ok: true, status: 200, json: async () => guardada };
+      if (/rpc\/guardar_clave_avisos/.test(u)) return fallaGuardar ? { ok: false, status: fallaGuardar, json: async () => ({}) } : { ok: true, status: 200, json: async () => "guardada" };
+      return { ok: true, status: 200, json: async () => [] }; }; f.pedidos = pedidos; return f; };
+  const base = { supabaseUrl: "https://x.supabase.co", serviceKey: "svc", privada: k.privada, publica: k.publica };
+  const dicho = []; const log = m => dicho.push(String(m));
+  caso("la pública sale de la privada, igual que la que genera avisos.mjs", publicaDe(k.privada) === k.publica);
+  let f = red(null), r = await entregarClave({ ...base, fetchFn: f, log });
+  caso("si Supabase no la tiene, se entrega", r === "entregada" && f.pedidos.length === 2 && /guardar_clave_avisos$/.test(f.pedidos[1].u) && JSON.parse(f.pedidos[1].cuerpo).p_clave === k.privada && f.pedidos[1].auth === "Bearer svc", r + " " + f.pedidos.map(x => x.u).join(" "));
+  f = red(huella); r = await entregarClave({ ...base, fetchFn: f, log });
+  caso("si ya tiene la misma, no se vuelve a mandar", r === "ya-estaba" && f.pedidos.length === 1 && !f.pedidos.some(x => (x.cuerpo || "").includes(k.privada)), r);
+  f = red("00".repeat(32)); r = await entregarClave({ ...base, fetchFn: f, log });
+  caso("si tiene otra (la clave cambió), se reemplaza", r === "entregada" && f.pedidos.length === 2, r);
+  f = red(null); r = await entregarClave({ ...base, privada: otra.privada, fetchFn: f, log });
+  caso("una clave que no corresponde a la pública del sitio no sale de acá", r === "no-corresponde" && f.pedidos.length === 0, r + " " + f.pedidos.length);
+  f = red(null); r = await entregarClave({ ...base, privada: "muy-corta", fetchFn: f, log });
+  caso("una clave mal formada tampoco", r === "formato" && f.pedidos.length === 0, r);
+  f = red(null); r = await entregarClave({ ...base, privada: k.privada + "\n", fetchFn: f, log });
+  caso("un salto de línea al final del secreto no molesta", r === "entregada" && JSON.parse(f.pedidos[1].cuerpo).p_clave === k.privada, r);
+  f = red(null, { fallaHuella: 401 }); r = await entregarClave({ ...base, fetchFn: f, log });
+  caso("si Supabase no deja preguntar, no se manda la clave", r === "sin-acceso" && f.pedidos.length === 1, r);
+  f = red(null, { fallaGuardar: 500 }); r = await entregarClave({ ...base, fetchFn: f, log });
+  caso("si Supabase no la guarda, lo dice y sigue", r === "no-guardo", r);
+  r = await entregarClave({ ...base, fetchFn: async () => { throw new Error("sin red " + k.privada); }, log });
+  caso("si la red falla, no rompe la publicación", r === "fallo", r);
+  caso("la clave no aparece en el log: ni entera, ni la mitad, ni su huella", !dicho.some(m => m.includes(k.privada) || m.includes(k.privada.slice(0, 20)) || m.includes(otra.privada) || m.includes(huella)) && dicho.length >= 6, dicho.length + " líneas"); }
 
 let mal = 0; for (const [n, ok, d] of casos) { console.log((ok ? "  ✓ " : "  ✗ ") + n + (ok || !d ? "" : "  → " + d)); if (!ok) mal++; }
 console.log(mal ? "\naviso de los elegidos: " + mal + " fallaron" : "\naviso de los elegidos: " + casos.length + " pruebas, todo bien"); process.exit(mal ? 1 : 0);

@@ -23,9 +23,18 @@
 
    Nunca rompe la publicación: si falta una clave lo dice y termina bien.
    Usa el cifrado y la firma de avisos.mjs, que están probados contra el RFC.
+
+   LA CLAVE, TAMBIÉN EN SUPABASE (8/12/2026). El aviso puntual lo manda la
+   función `aviso-elegidos` de Supabase, que necesita la misma clave privada
+   que esta ronda tiene como secreto de GitHub. Para no copiarla a mano, esta
+   ronda se la entrega: revisa que sea la que corresponde a la pública de
+   sitio.json y la guarda cifrada en la base (`guardar_clave_avisos`, que solo
+   acepta la service key). Si ya está guardada la misma, no la vuelve a mandar.
+   La clave no se escribe en el log ni en ningún archivo.
    ══════════════════════════════════════════════════════════════════════════ */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createECDH, createHash } from "node:crypto";
 import { entregar } from "./avisos.mjs";
 
 const AR = "America/Argentina/Buenos_Aires";
@@ -113,6 +122,32 @@ export async function correr({ supabaseUrl, serviceKey, vapid, dominio, ahora = 
   return hechos;
 }
 
+/* ─── la clave, a Supabase ────────────────────────────────────────────────
+   Devuelve qué pasó en una palabra (para el log y la prueba). Nunca tira y
+   nunca escribe la clave: ni entera, ni un pedazo, ni su huella. */
+export function publicaDe(privada) {
+  const d = Buffer.from(String(privada), "base64url");
+  if (d.length !== 32) throw new Error("la clave privada no mide 32 bytes");
+  const e = createECDH("prime256v1"); e.setPrivateKey(d);
+  return e.getPublicKey().toString("base64url");
+}
+export async function entregarClave({ supabaseUrl, serviceKey, privada, publica, fetchFn = fetch, log = () => {} }) {
+  try {
+    const p = String(privada || "").trim();
+    if (!/^[A-Za-z0-9_-]{43}$/.test(p)) { log("  (clave de los avisos: el secreto VAPID_PRIVATE_KEY no tiene el formato esperado, no se entrega)"); return "formato"; }
+    let mia = ""; try { mia = publicaDe(p); } catch (e) { mia = ""; }
+    if (!mia || mia !== publica) { log("  (clave de los avisos: el secreto VAPID_PRIVATE_KEY no corresponde a la clave pública de sitio.json, no se entrega)"); return "no-corresponde"; }
+    const cab = { apikey: serviceKey, Authorization: "Bearer " + serviceKey, "Content-Type": "application/json" };
+    const h = await fetchFn(supabaseUrl + "/rest/v1/rpc/huella_clave_avisos", { method: "POST", headers: cab, body: "{}" });
+    if (!h.ok) { log("  (clave de los avisos: Supabase no deja preguntar si ya está, HTTP " + h.status + ")"); return "sin-acceso"; }
+    if ((await h.json()) === createHash("sha256").update(p).digest("hex")) return "ya-estaba";
+    const g = await fetchFn(supabaseUrl + "/rest/v1/rpc/guardar_clave_avisos", { method: "POST", headers: cab, body: JSON.stringify({ p_clave: p }) });
+    if (!g.ok) { log("  (clave de los avisos: Supabase no la guardó, HTTP " + g.status + ")"); return "no-guardo"; }
+    log("  clave de los avisos: entregada a Supabase (corresponde a la pública del sitio)");
+    return "entregada";
+  } catch (e) { log("  (clave de los avisos: no se pudo entregar, sigo igual)"); return "fallo"; }
+}
+
 /* ─── cuando se lo llama suelto ─────────────────────────────────────────── */
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
@@ -123,6 +158,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (falta.length) console.log("  (aviso de los elegidos: no se manda, falta " + falta.join(", ") + ")");
     else {
       const dominio = SITIO.dominio ? "https://" + SITIO.dominio : (SITIO.url || "");
+      await entregarClave({ supabaseUrl, serviceKey, privada, publica, log: m => console.log(m) });
       const hechos = await correr({ supabaseUrl, serviceKey, vapid: { publica, privada, contacto }, dominio, log: m => console.log(m) });
       if (!hechos.length) console.log("  (aviso de los elegidos: nada para mandar ahora)");
     }
